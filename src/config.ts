@@ -59,10 +59,9 @@ function createConfigFromEnvironment(environment: NodeJS.ProcessEnv) {
     COLLECTION_ADDRESS: z.string(),
     COLLECTION_OWNER: z.string(),
     MNEMONICS: z.string(),
-    PINATA_API_KEY: z.string(),
-    PINATA_API_SECRET: z.string(),
-    PINATA_GATEWAY: z.string(),
-    PINATA_GATEWAY_KEY: z.string(),
+    // Our own kubo node (infra repo), reachable only on docker network ipfs_net.
+    IPFS_API_URL: z.string().default('http://kubo:5001'),
+    IPFS_GATEWAY_URL: z.string().default('http://kubo:8080'),
     TONCENTER_API_KEY: z.string(),
     TESTNET: z.boolean().default(true),
     STABILITY_API_KEY: z.string(),

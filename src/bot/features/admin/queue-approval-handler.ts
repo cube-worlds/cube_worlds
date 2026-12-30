@@ -73,7 +73,7 @@ export function buildQueueApproval(deps: QueueApprovalDependencies) {
         `Approve mint failed for ${user.id}: ${(err as Error).message}`,
       )
       await deps.releaseClaim(user.id)
-      return { ok: false, reason: 'mint-failed' }
+      return { ok: false, reason: `mint-failed: ${(err as Error).message}` }
     }
 
     // From here the NFT exists on-chain: NEVER release the claim. A markMinted
