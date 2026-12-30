@@ -1,7 +1,7 @@
 /* eslint-disable test/no-import-node-test */
-import type { Buffer } from 'node:buffer'
 import type { IPFSClientDependencies } from '#root/common/helpers/ipfs'
 import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
 import { test } from 'node:test'
 import { buildIPFSClient } from '#root/common/helpers/ipfs'
 
@@ -68,6 +68,7 @@ function makeClient(overrides: Partial<IPFSClientDependencies> = {}, responses: 
       if (!next) throw new Error(`No more fake responses queued for ${url}`)
       return next
     },
+    readFile: async () => { throw new Error('unexpected readFile') },
     apiUrl: () => 'http://node:5001',
     saveImage: (username, filename, buffer) => {
       h.savedImages.push({ username, filename, buffer })
@@ -83,11 +84,12 @@ function makeClient(overrides: Partial<IPFSClientDependencies> = {}, responses: 
   return { client: buildIPFSClient(deps), h }
 }
 
+const PNG = [0x89, 0x50, 0x4E, 0x47]
 const ADD_URL = 'http://node:5001/api/v0/add?pin=true&cid-version=0'
 
 test('pinImageURLToIPFS fetches bytes, saves locally, adds to the node and returns Hash', async () => {
   const { client, h } = makeClient({}, [
-    okBytes([1, 2, 3, 4]),
+    okBytes(PNG),
     okJSON({ Name: 'alice_0.png', Hash: 'QmIMG', Size: '4' }),
   ])
 
@@ -95,10 +97,36 @@ test('pinImageURLToIPFS fetches bytes, saves locally, adds to the node and retur
 
   assert.equal(hash, 'QmIMG')
   assert.equal(h.savedImages[0].filename, 'alice_0.png')
-  assert.deepEqual([...h.savedImages[0].buffer], [1, 2, 3, 4])
+  assert.deepEqual([...h.savedImages[0].buffer], PNG)
   assert.equal(h.calls[0].url, 'https://cdn.example.com/path/avatar.png')
   assert.equal(h.calls[1].url, ADD_URL)
   assert.equal(h.calls[1].init?.method, 'POST')
+})
+
+test('pinImageURLToIPFS reads a generated draft from its local path', async () => {
+  const paths: string[] = []
+  const { client, h } = makeClient({
+    readFile: async (filePath) => {
+      paths.push(filePath)
+      return Buffer.from(PNG)
+    },
+  }, [okJSON({ Hash: 'QmIMG' })])
+
+  const hash = await client.pinImageURLToIPFS(0, 'alice', '/usr/src/data/alice/alice_0.png')
+
+  assert.equal(hash, 'QmIMG')
+  assert.deepEqual(paths, ['/usr/src/data/alice/alice_0.png'])
+  assert.deepEqual(h.calls.map((call) => call.url), [ADD_URL], 'a path is never fetched')
+  assert.equal(h.savedImages[0].filename, 'alice_0.png')
+})
+
+test('pinImageURLToIPFS refuses an error answer and a non-image, uploading nothing', async () => {
+  const missing = makeClient({}, [fail(404, 'nope')])
+  await assert.rejects(missing.client.pinImageURLToIPFS(0, 'a', 'https://x/y.png'), /answered 404/)
+  const html = makeClient({ readFile: async () => Buffer.from('<html>') })
+  await assert.rejects(html.client.pinImageURLToIPFS(0, 'a', '/data/a.png'), /is not an image/)
+  assert.equal(missing.h.calls.length, 1)
+  assert.equal(html.h.calls.length, 0)
 })
 
 test('pinJSONToIPFS saves to disk, adds the JSON bytes and returns Hash', async () => {
