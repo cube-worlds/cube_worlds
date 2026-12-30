@@ -13,7 +13,7 @@ import {
 import { config } from '#root/config'
 import { logger } from '#root/logger'
 import { getRandomCoolEmoji } from './emoji'
-import { linkToIPFSGateway } from './ipfs'
+import { linkToIPFSImage } from './ipfs'
 import { commaSeparatedNumber } from './numbers'
 
 export interface Languages {
@@ -206,7 +206,7 @@ function createDefaultTelegramSendersDependencies(): TelegramSendersDependencies
     },
     translate: (lang, key, vars) => i18n.t(lang, key, vars),
     randomEmoji: getRandomCoolEmoji,
-    ipfsLink: linkToIPFSGateway,
+    ipfsLink: linkToIPFSImage,
     findMinted: () => findMintedWithDate() as unknown as Promise<MintedSnapshot[]>,
     findQueue,
     sendPlaceInLine: (api, userId, sendAnyway) =>

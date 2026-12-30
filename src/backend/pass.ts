@@ -70,11 +70,14 @@ export async function verifyPassOwnership(passAddress: string, ownerAddress: str
 // Gateways in fallback order — the first one that answers wins. Any single
 // one of them will 429 under real traffic, which is why nothing (browser or
 // server) may depend on one gateway alone.
-const IPFS_GATEWAYS = [
-  'https://gateway.pinata.cloud/ipfs/',
-  'https://ipfs.io/ipfs/',
-  'https://dweb.link/ipfs/',
-]
+// Our own node goes first. A function, not a const: see the lazy-config note above.
+function ipfsGateways(): string[] {
+  return [
+    `${config.IPFS_GATEWAY_URL}/ipfs/`,
+    'https://ipfs.io/ipfs/',
+    'https://dweb.link/ipfs/',
+  ]
+}
 
 // The item content JSON holds the 120 personality traits under `attributes`.
 export async function fetchTraitsFromContent(contentUri: string): Promise<Record<string, number>> {
@@ -82,7 +85,7 @@ export async function fetchTraitsFromContent(contentUri: string): Promise<Record
     throw new Error('unsupported content uri scheme')
   }
   const urls = contentUri.startsWith('ipfs://')
-    ? IPFS_GATEWAYS.map((gateway) => `${gateway}${contentUri.slice('ipfs://'.length)}`)
+    ? ipfsGateways().map((gateway) => `${gateway}${contentUri.slice('ipfs://'.length)}`)
     : [contentUri]
   const failures: string[] = []
   for (const url of urls) {
@@ -112,7 +115,7 @@ export async function loadTraitsForPassAddress(passAddress: string): Promise<Rec
 function createIpfsCache() {
   return buildIpfsCache({
     fetch,
-    gateways: IPFS_GATEWAYS,
+    gateways: ipfsGateways(),
     // folderPath() creates ./data/ipfs and guards it against traversal.
     cacheDir: folderPath(IPFS_CACHE_FOLDER),
     maxImageBytes: MAX_IMAGE_BYTES,

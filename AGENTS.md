@@ -143,7 +143,7 @@ NODE_ENV=test node --import tsx --test src/backend/mint-handler.test.ts
   for any user-data path; they sanitize names and check the `./data/` boundary.
 - **Upload boundary** — JPEG/PNG allowlist, 8 MB multipart limit, jimp re-encode to PNG.
   `@fastify/multipart` is registered only inside the avatar plugin scope.
-- **Secrets** — BOT_TOKEN, MNEMONICS, Stability/OpenAI/Pinata keys come from `.env`.
+- **Secrets** — BOT_TOKEN, MNEMONICS, Stability/OpenAI keys come from `.env`.
   Never log them. Never hardcode cryptographic keys client-side.
 - **Idempotency** — the mint approve path (CAS claim), Stars credits (unique chargeId),
   and the referral reward (fires once per mint) are exactly-once by construction.

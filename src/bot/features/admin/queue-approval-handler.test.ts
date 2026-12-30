@@ -194,6 +194,16 @@ test('approve releases the claim when the on-chain mint throws', async () => {
   assert.equal(rec.referralRewards.length, 0, 'no reward without a mint')
 })
 
+test('approve releases the claim and never mints when the IPFS pin throws', async () => {
+  const rec = makeDeps({ pinThrows: true })
+  const { approve } = buildQueueApproval(rec.deps)
+
+  const result = await approve(submittedUser())
+  assert.deepEqual(result, { ok: false, reason: 'mint-failed: pin down' })
+  assert.deepEqual(rec.releaseCalls, [1001], 'claim released for retry')
+  assert.equal(rec.mintCalls, 0)
+})
+
 // DECLINE — sets Rework, never mints
 
 test('decline sets Rework and does NOT mint', async () => {

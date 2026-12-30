@@ -55,7 +55,7 @@ See **[ARCHITECTURE.md](ARCHITECTURE.md)** for the full system overview and runt
 | Blockchain | [@ton/ton](https://docs.ton.org/) — donation watcher, wallet binding (ton_proof), NFT minting |
 | Payments   | Telegram Stars (XTR) top-up, idempotent on `telegram_payment_charge_id`                  |
 | AI         | [Stability AI](https://stability.ai/) (pixel-art img2img) + OpenAI (pass descriptions)   |
-| Images     | [jimp](https://github.com/jimp-dev/jimp) (pure-JS normalize to 640×640 PNG), [Pinata](https://pinata.cloud/) IPFS |
+| Images     | [jimp](https://github.com/jimp-dev/jimp) (pure-JS normalize to 640×640 PNG), own [kubo](https://github.com/ipfs/kubo) IPFS node |
 | Quality    | @antfu/eslint-config, Prettier, tsc strict, Husky, Node test runner                      |
 
 ## 🚀 Quickstart
