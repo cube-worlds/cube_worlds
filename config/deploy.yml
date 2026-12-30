@@ -54,7 +54,6 @@ env:
     WEB_APP_URL: https://cubeworlds.club            # unchanged domain → TonConnect manifest / Mini App URL stay valid
     COLLECTION_ADDRESS: EQB39CGp65rFLHqWW2jiob_1Xp74Sm6kqmMQWDIxQSRPPLcY
     COLLECTION_OWNER: UQDSqdhnwMllRlp0EqB4asBQiGhNWNa-9S4hPSVONLfr0WF3
-    PINATA_GATEWAY: https://tan-above-limpet-868.mypinata.cloud
     TESTNET: "false"              # mainnet in prod (config default is true — must override)
     TELEMETREE_PROJECT_ID: eda52fec-d310-43b5-a401-fb0d56e59708
     UMAMI_WEBSITE_ID: 247a76a0-5aff-4cb6-b5d0-de808d2c05f8   # analytics.nextgensoft.co website "cube-worlds-bot" (public id)
@@ -64,9 +63,6 @@ env:
     - BOT_WEBHOOK                 # https://cubeworlds.club/telegram/webhook (v3: fixed path + secret)
     - BOT_WEBHOOK_SECRET
     - MNEMONICS                   # TON collection-owner wallet seed — highest sensitivity
-    - PINATA_API_KEY
-    - PINATA_API_SECRET
-    - PINATA_GATEWAY_KEY
     - TONCENTER_API_KEY
     - STABILITY_API_KEY
     - OPENAI_API_KEY

@@ -2,7 +2,7 @@
 #
 # A real second instance of the CURRENT tree: Telegram bot @cubeworldsbot
 # (webhook), its own mongo DB + data volume, own host. Everything else (chain
-# keys, Pinata, Stability, OpenAI, admins) is inherited from the base config
+# keys, IPFS node, Stability, OpenAI, admins) is inherited from the base config
 # and .kamal/secrets-common, so an admin ✅ Approve on staging mints a REAL
 # item into the live collection with the live MNEMONICS wallet — don't
 # approve throwaway submissions.

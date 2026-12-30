@@ -37,7 +37,7 @@ We do **not** sell, rent, or trade your personal data to third parties. We share
 
 - **Telegram** — Stars payments are processed entirely by Telegram; we receive only the payment confirmation.
 - **Stability AI / OpenAI** — your selected source image and display name are sent to generate the pixel art and its description. No other personal identifiers are included in these requests.
-- **Pinata (IPFS)** — approved pass images and metadata are pinned to IPFS as part of NFT minting; anything minted on-chain is public by nature.
+- **IPFS** — approved pass images and metadata are pinned on our own IPFS node as part of NFT minting; anything minted on-chain is public by nature.
 
 ## Data retention
 

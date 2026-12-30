@@ -133,7 +133,7 @@ returns `{ balance, minted, mintState, wallet }`.
 - **TON blockchain** via @ton/ton for donation monitoring and NFT minting.
 - **TonConnect** for wallet connection + ton_proof binding in the frontend.
 - **Telegram Stars** (`XTR`) for $CUBE top-ups.
-- **Pinata** for IPFS storage of NFT metadata and images.
+- **Our own IPFS node** (kubo, infra repo) for storage of NFT metadata and images.
 - **Stability AI** for image-to-image generation (pixel-art artwork).
 - **OpenAI** for the pass description text.
 
