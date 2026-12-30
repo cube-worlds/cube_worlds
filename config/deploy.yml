@@ -11,6 +11,7 @@
 
 service: cube-worlds-bot
 image:   chiliec/cube-worlds-bot     # GHCR: composed to ghcr.io/chiliec/cube-worlds-bot via registry.server
+retain_containers: 1   # one rollback version (Kamal default 5)
 
 servers:
   web:
