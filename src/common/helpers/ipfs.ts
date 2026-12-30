@@ -1,7 +1,8 @@
 import { Buffer } from 'node:buffer'
+import fs from 'node:fs/promises'
 import FormData from 'form-data'
 import fetch from 'node-fetch'
-import { saveImage, saveJSON } from '#root/common/helpers/files'
+import { imageContentType, saveImage, saveJSON } from '#root/common/helpers/files'
 import { config } from '#root/config'
 
 interface MinimalResponse {
@@ -21,6 +22,7 @@ export interface IPFSClientDependencies {
       signal?: AbortSignal
     },
   ) => Promise<MinimalResponse>
+  readFile: (filePath: string) => Promise<Buffer>
   apiUrl: () => string
   saveImage: (username: string, filename: string, buffer: Buffer) => string
   saveJSON: (adminIndex: number, username: string, json: object) => string
@@ -29,6 +31,7 @@ export interface IPFSClientDependencies {
 function createDefaultIPFSDependencies(): IPFSClientDependencies {
   return {
     fetch: fetch as unknown as IPFSClientDependencies['fetch'],
+    readFile: (filePath) => fs.readFile(filePath),
     apiUrl: () => config.IPFS_API_URL,
     saveImage,
     saveJSON,
@@ -65,15 +68,25 @@ export function buildIPFSClient(
     return hash
   }
 
+  async function download(url: string): Promise<Buffer> {
+    const response = await dependencies.fetch(url)
+    if (!response.ok) throw new Error(`Draft image ${url} answered ${response.status}`)
+    return Buffer.from(
+      await (response as unknown as { arrayBuffer: () => Promise<ArrayBuffer> }).arrayBuffer(),
+    )
+  }
+
+  // `imageURL` is a local path for drafts generated in the Mini App, http(s) for v1 ones.
   async function pinImageURLToIPFS(
     adminIndex: number,
     username: string,
     imageURL: string,
   ): Promise<string> {
-    const image = await dependencies.fetch(imageURL)
-    const arrayBuffer = await (image as unknown as { arrayBuffer: () => Promise<ArrayBuffer> })
-      .arrayBuffer()
-    const buffer = Buffer.from(arrayBuffer)
+    const buffer = imageURL.startsWith('http')
+      ? await download(imageURL)
+      : await dependencies.readFile(imageURL)
+    // An error page pinned here would be minted on-chain for good.
+    if (!imageContentType(buffer)) throw new Error(`Draft ${imageURL} is not an image`)
     const imageFileName =
       imageURL.slice((imageURL.lastIndexOf('/') ?? 0) + 1) ?? ''
     const fileExtension = imageFileName.split('.').pop()

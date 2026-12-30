@@ -50,6 +50,18 @@ export function saveImage(
   return filePath
 }
 
+// Content type from magic bytes, not from whatever the gateway claimed —
+// this is also the "is it actually an image" check, so a CID pointing at a
+// 5 MB zip never reaches the cache.
+export function imageContentType(buffer: Buffer): string | null {
+  const magic = buffer.toString('latin1', 0, 12)
+  if (magic.startsWith('\x89PNG')) return 'image/png'
+  if (magic.startsWith('\xFF\xD8\xFF')) return 'image/jpeg'
+  if (magic.startsWith('GIF8')) return 'image/gif'
+  if (magic.startsWith('RIFF') && magic.slice(8, 12) === 'WEBP') return 'image/webp'
+  return null
+}
+
 export function buildImageFilename(
   imageURL: string,
   adminIndex: number,

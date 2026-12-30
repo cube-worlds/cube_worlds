@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { sanitizeFilename } from '#root/common/helpers/files'
+import { imageContentType, sanitizeFilename } from '#root/common/helpers/files'
 
 // Disk cache for NFT art living on IPFS. Public gateways answer 429 to
 // browsers on any real traffic, so the webview never talks to them: it asks
@@ -30,18 +30,6 @@ export function isValidCidPath(cidPath: string | undefined): cidPath is string {
     && CID_PATH.test(cidPath)
     && !cidPath.split('/').some((segment) => segment === '.' || segment === '..')
   )
-}
-
-// Content type from magic bytes, not from whatever the gateway claimed —
-// this is also the "is it actually an image" check, so a CID pointing at a
-// 5 MB zip never reaches the cache.
-export function imageContentType(buffer: Buffer): string | null {
-  const magic = buffer.toString('latin1', 0, 12)
-  if (magic.startsWith('\x89PNG')) return 'image/png'
-  if (magic.startsWith('\xFF\xD8\xFF')) return 'image/jpeg'
-  if (magic.startsWith('GIF8')) return 'image/gif'
-  if (magic.startsWith('RIFF') && magic.slice(8, 12) === 'WEBP') return 'image/webp'
-  return null
 }
 
 export interface CachedImage {

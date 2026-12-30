@@ -6,7 +6,8 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { buildIpfsCache, imageContentType, isValidCidPath } from '#root/backend/ipfs-cache'
+import { buildIpfsCache, isValidCidPath } from '#root/backend/ipfs-cache'
+import { imageContentType } from '#root/common/helpers/files'
 
 const PNG = Buffer.concat([Buffer.from('\x89PNG\r\n\x1A\n', 'latin1'), Buffer.alloc(64, 1)])
 const JPEG = Buffer.concat([Buffer.from('\xFF\xD8\xFF\xE0', 'latin1'), Buffer.alloc(64, 2)])
