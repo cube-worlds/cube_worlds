@@ -18,8 +18,8 @@
               ┌──────────────────┼──────────────────┐
               │                  │                  │
      ┌────────┴────────┐ ┌───────┴────────┐ ┌───────┴────────┐
-     │  TON Blockchain │ │  Telegram      │ │ Stability AI + │
-     │  (donations,    │ │  Stars         │ │ OpenAI + IPFS  │
+     │  TON Blockchain │ │  Telegram      │ │ Claude, FLUX,  │
+     │  (donations,    │ │  Stars         │ │ IPFS           │
      │   NFT minting)  │ │  ($CUBE topup) │ │ (pass forging) │
      └─────────────────┘ └────────────────┘ └────────────────┘
 ```
@@ -54,8 +54,9 @@
    as previews; `/avatar/select` or `/avatar/upload` (multipart, JPEG/PNG ≤ 8 MB)
    normalizes the source to a 640×640 PNG via jimp and stores it under `data/<name>/`.
 2. **Paid tries** — `POST /api/mint/generate` debits `GENERATION_TRY_COST_VOTES` through
-   an overdraft-safe CAS (`debitVotes`, `BalanceChangeType.Generation`), runs Stability
-   pixel-art img2img + a ChatGPT description, and persists a private draft. A generation
+   an overdraft-safe CAS (`debitVotes`, `BalanceChangeType.Generation`), runs
+   the forge (`forge.ts`: Claude writes the repaint instruction and the description from
+   the photo, FLUX.2 klein repaints it as a blocky 3D cube), and persists a private draft. A generation
    failure refunds the try. There is no eligibility floor — pay-per-try is the anti-spam.
 3. **Submit** — `POST /api/mint/submit` (requires a draft + a bound wallet) flips the
    user to `Submited` and pushes the image to every `BOT_ADMINS` chat with
@@ -101,7 +102,8 @@ returns `{ balance, minted, mintState, wallet }`.
 - In test mode (`NODE_ENV=test`), the config Proxy **throws on any property read** —
   modules a test imports must not touch `config.X` at load time (hence the pure-handler
   + composer split pattern).
-- v3 economy knobs (all optional): `GENERATION_TRY_COST_VOTES` (100),
+- v3 economy knobs (all optional): `STARTING_VOTES` (1000, granted once per
+  new account), `GENERATION_TRY_COST_VOTES` (500),
   `STARS_TOPUP_VOTES_PER_STAR` (10), `REFERRAL_MINT_REWARD_VOTES` (200).
 
 ## Integration Points
@@ -112,8 +114,9 @@ returns `{ balance, minted, mintState, wallet }`.
 - **TonConnect** for wallet connection + ton_proof binding in the frontend.
 - **Telegram Stars** (`XTR`) for $CUBE top-ups.
 - **Our own IPFS node** (kubo, infra repo) for storage of NFT metadata and images.
-- **Stability AI** for image-to-image generation (pixel-art artwork).
-- **OpenAI** for the pass description text.
+- **Claude** via our gateway (`AI_GATEWAY_URL`, `AI_GATEWAY_KEY`, `AI_TEXT_MODEL`) for the
+  repaint instruction and the pass description.
+- **OpenRouter** Images API (`OPENROUTER_API_KEY`, `AI_IMAGE_MODEL`) for the FLUX repaint.
 
 ## Build and Deployment
 
@@ -155,7 +158,7 @@ returns `{ balance, minted, mintState, wallet }`.
 - **Path safety:** file ops sanitize usernames and verify resolved paths stay within
   `./data/` (`src/common/helpers/files.ts`).
 - **Rate limits:** per-route overrides in `server.ts` (`/api/mint/generate` 6/min — it's
-  a paid Stability call); bounded leaderboard pagination.
+  two paid AI calls); bounded leaderboard pagination.
 - **Claim locking:** in-process promise chain prevents concurrent double-claims
   (single-instance only).
 

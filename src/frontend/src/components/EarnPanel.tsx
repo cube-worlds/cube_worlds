@@ -106,7 +106,7 @@ export function EarnPanel({
           type="button"
           className="px-btn"
           disabled={!inviteUrl}
-          onClick={() => openShare(inviteUrl, 'Join me in Cube Worlds — forge your pixel pass!')}
+          onClick={() => openShare(inviteUrl, 'Join me in Cube Worlds — forge your blocky 3D pass!')}
         >
           SHARE INVITE LINK
         </button>

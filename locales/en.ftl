@@ -25,7 +25,7 @@ wrong = Something went wrong
 
 start = 🎮 Welcome to <a href="https://cubeworlds.club">Cube Worlds</a>!
 
-    🖼 Forge a unique pixel-art NFT pass from your own avatar. Every forging try costs $CUBE — submit the one you love and it gets minted to your TON wallet.
+    🖼 Forge a unique blocky 3D NFT pass from your own avatar. Every forging try costs $CUBE — submit the one you love and it gets minted to your TON wallet.
 
     💎 Open the mini app to start forging and claim your place among the pass holders!
 
@@ -51,7 +51,7 @@ speedup =
     👨‍👨‍👦‍👦 <a href="{$shareLink}">Invite friends</a> using link <code>{$inviteLink}</code>
 
 mint =
-    .share = Forge your own pixel NFT pass in Cube Worlds!
+    .share = Forge your own blocky 3D NFT pass in Cube Worlds!
 
 queue =
     .title = {$count} in queue
