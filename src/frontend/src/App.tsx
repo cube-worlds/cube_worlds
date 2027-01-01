@@ -1,12 +1,10 @@
 import type { LoginResponse, PublicConfig } from './api'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { login, publicConfig } from './api'
-import { BaliTab } from './components/BaliTab'
 import { Fork } from './components/Fork'
 import { HeroTab } from './components/HeroTab'
 import { Hub } from './components/Hub'
 import { MintFlow } from './components/MintFlow'
-import { PassPeek } from './components/PassPeek'
 import { PassScan } from './components/PassScan'
 import { TitleScreen } from './components/TitleScreen'
 import { expand, getStartParam, haptic } from './telegram'
@@ -22,8 +20,7 @@ const EarnPanel = lazy(() => import('./components/EarnPanel').then((m) => ({ def
 // fork → forge | wallet(pass)
 // forge → wallet(forge) → forge ; forge(minted) → scan
 // wallet(pass) → scan → hub
-// hub: tabs hub · bali · hero · earn ; hero → SWITCH PASS → scan
-// startapp bali_<place> → bali tab ; meet_<code> → bali tab with an invite ; pass_<index> → hub with that pass open
+// hub: tabs hub · hero · earn ; hero → SWITCH CUBE → scan
 type Screen =
   | { name: 'title' }
   | { name: 'fork' }
@@ -31,7 +28,7 @@ type Screen =
   | { name: 'earn' } // pre-hub EARN reached from the forge
   | { name: 'wallet', reason: 'forge' | 'pass' }
   | { name: 'scan' }
-  | { name: 'hub', tab: 'hub' | 'bali' | 'hero' | 'earn' }
+  | { name: 'hub', tab: 'hub' | 'hero' | 'earn' }
 
 type Phase = 'loading' | 'ready' | 'error'
 
@@ -43,16 +40,11 @@ export function App() {
   const [balance, setBalance] = useState('0')
   const [error, setError] = useState<string | undefined>()
   const [tonMounted, setTonMounted] = useState(false)
-  const [{ bali, meet, peekPass, referId }] = useState(() => {
+  // Only a numeric start param is a referral; any other link just opens the app.
+  const [referId] = useState(() => {
     const start = getStartParam()
-    const bali = start?.startsWith('bali_') ? start.slice(5) : null
-    const meet = start?.startsWith('meet_') ? start.slice(5) : null
-    const passSuffix = start?.startsWith('pass_') ? start.slice(5) : null
-    const passIndex = passSuffix && /^\d+$/.test(passSuffix) ? Number(passSuffix) : Number.NaN
-    const peekPass = Number.isInteger(passIndex) && passIndex >= 0 ? passIndex : null
-    return { bali, meet, peekPass, referId: bali || meet || peekPass !== null ? undefined : start }
+    return start && /^\d+$/.test(start) ? start : undefined
   })
-  const [peek, setPeek] = useState<number | null>(peekPass)
 
   const boot = useCallback(() => {
     setPhase('loading')
@@ -117,7 +109,7 @@ export function App() {
         onEnter={() => {
           if (!user) return
           haptic('light')
-          setScreen(user.holder ? { name: 'hub', tab: bali || meet ? 'bali' : 'hub' } : { name: 'fork' })
+          setScreen(user.holder ? { name: 'hub', tab: 'hub' } : { name: 'fork' })
         }}
       />
     )
@@ -125,7 +117,7 @@ export function App() {
 
   const goForge = () => setScreen({ name: 'forge' })
   const goScan = () => setScreen({ name: 'scan' })
-  const goHub = (tab: 'hub' | 'bali' | 'hero' | 'earn' = 'hub') => setScreen({ name: 'hub', tab })
+  const goHub = (tab: 'hub' | 'hero' | 'earn' = 'hub') => setScreen({ name: 'hub', tab })
 
   let body: React.ReactNode
   switch (screen.name) {
@@ -219,9 +211,7 @@ export function App() {
         break
       }
       if (screen.tab === 'hub') {
-        body = <Hub pass={user.pass} username={user.username} botName={config?.botName ?? ''} onBalance={setBalance} onBali={() => goHub('bali')} onHero={() => goHub('hero')} onEarn={() => goHub('earn')} />
-      } else if (screen.tab === 'bali') {
-        body = <BaliTab botName={config?.botName ?? ''} startPlace={bali} inviteCode={meet} onBalance={setBalance} />
+        body = <Hub pass={user.pass} username={user.username} onBalance={setBalance} onHero={() => goHub('hero')} onEarn={() => goHub('earn')} />
       } else if (screen.tab === 'hero') {
         body = <HeroTab pass={user.pass} wallet={user.wallet} collectionAddress={config?.collectionAddress} onSwitchPass={goScan} />
       } else {
@@ -258,14 +248,9 @@ export function App() {
           : body}
       </main>
 
-      {(inHub || screen.name === 'fork') && peek !== null && (
-        <PassPeek index={peek} botName={config?.botName ?? ''} meetStake={null} showChallenge={inHub} onClose={() => setPeek(null)} />
-      )}
-
       {inHub && (
         <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, display: 'flex', background: 'var(--cw-bg)', borderTop: '2px solid var(--cw-border-dark)' }}>
           <TabButton label="⌂ HUB" active={screen.tab === 'hub'} onClick={() => goHub('hub')} />
-          <TabButton label="🌴 BALI" active={screen.tab === 'bali'} onClick={() => goHub('bali')} />
           <TabButton label="▣ HERO" active={screen.tab === 'hero'} onClick={() => goHub('hero')} />
           <TabButton label="◆ EARN" active={screen.tab === 'earn'} onClick={() => goHub('earn')} />
         </nav>

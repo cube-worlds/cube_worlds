@@ -42,10 +42,10 @@ test('photoCaption keeps description up to 700 chars when nftDescription is unse
   assert.doesNotMatch(caption, /y{700}\.\.\./)
 })
 
-test('photoCaption omits Image and JSON links when nftImage/nftJson are missing', () => {
-  const caption = photoCaption(makeUser({}))
+test('photoCaption omits the Image link when nftImage is missing and never links the JSON', () => {
+  const caption = photoCaption(makeUser({ nftJson: 'QmJson' }))
   assert.doesNotMatch(caption, /\[Image\]\(/)
-  assert.doesNotMatch(caption, /\[JSON\]\(/)
+  assert.doesNotMatch(caption, /JSON|QmJson/)
 })
 
 test('photoCaption renders ✅ + NFT link when minted, ❌ otherwise', () => {

@@ -123,12 +123,14 @@ export function PassScan({ wallet, minted, onSelected, onForge, onSwitchWallet, 
           ? (
               <>
                 <div className="px-title" style={{ fontSize: 12, color: 'var(--cw-text)', textAlign: 'center', lineHeight: 1.7 }}>
-                  PASS NOT INDEXED YET
+                  NO CUBE IN THIS WALLET
                 </div>
                 <div className="px-body" style={{ textAlign: 'center' }}>
-                  Your pass is being indexed, try again in a minute.
+                  This account already forged its cube, and this wallet holds none. Buy a cube on Getgems to enter.
                 </div>
-                <button type="button" className="px-btn" onClick={() => void scan()}>SCAN AGAIN</button>
+                <a href="https://getgems.io/cubeworlds" target="_blank" rel="noreferrer" className="px-btn-blue">BUY ON GETGEMS ›</a>
+                <div className="px-body" style={{ textAlign: 'center' }}>Just minted? It can take a minute to show up.</div>
+                <button type="button" className="px-btn-ghost" onClick={() => void scan()}>SCAN AGAIN</button>
               </>
             )
           : (

@@ -1,6 +1,5 @@
 import type { Pass } from '../api'
 import { shortAddress } from '../format'
-import { PassPublicBlock, usePublicPass } from './PassPeek'
 import { PassImage } from './PassScan'
 
 interface HeroTabProps {
@@ -10,10 +9,8 @@ interface HeroTabProps {
   onSwitchPass: () => void
 }
 
-// Pass detail, on-chain links, Bali reputation and top traits.
+// Pass detail and on-chain links.
 export function HeroTab({ pass, wallet, collectionAddress, onSwitchPass }: HeroTabProps) {
-  const pub = usePublicPass(pass.index)
-
   const getgems = collectionAddress
     ? `https://getgems.io/collection/${collectionAddress}/${pass.address}`
     : 'https://getgems.io/cubeworlds'
@@ -41,9 +38,7 @@ export function HeroTab({ pass, wallet, collectionAddress, onSwitchPass }: HeroT
         </div>
       </div>
 
-      {pub && <PassPublicBlock pub={pub} />}
-
-      <button type="button" className="px-btn-ghost" onClick={onSwitchPass}>SWITCH PASS</button>
+      <button type="button" className="px-btn-ghost" onClick={onSwitchPass}>SWITCH CUBE</button>
     </div>
   )
 }

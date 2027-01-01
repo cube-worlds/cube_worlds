@@ -60,10 +60,15 @@ test('buildAdminChatCommands returns the trimmed admin set with inline English d
   const out = buildAdminChatCommands()
   assert.deepEqual(
     out.map(c => c.command),
-    ['stats', 'queue', 'line', 'transaction', 'collection', 'user', 'resolve', 'treasury',
+    ['stats', 'queue', 'line', 'transaction', 'collection', 'user',
       'positive', 'negative', 'strength', 'scale', 'steps', 'preset', 'sampler'],
   )
   out.forEach(c => assert.ok(c.description.length > 0))
+})
+
+test('admin commands no longer list resolve or treasury', () => {
+  const commands = buildAdminChatCommands()
+  assert.ok(!commands.some(c => c.command === 'resolve' || c.command === 'treasury'))
 })
 
 test('syncBotCommands pushes private-chat commands for default locale and each extra locale', async () => {

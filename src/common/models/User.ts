@@ -4,7 +4,7 @@ import type {
   ClipGuidancePreset,
   SDSampler,
 } from '#root/common/helpers/generation'
-import { getModelForClass, index, modelOptions, prop, Severity } from '@typegoose/typegoose'
+import { getModelForClass, modelOptions, prop } from '@typegoose/typegoose'
 import { TimeStamps } from '@typegoose/typegoose/lib/defaultClasses'
 import {
   addChangeBalanceRecord,
@@ -25,7 +25,7 @@ export enum UserState {
 
 // Snapshot of the Cube Worlds NFT the user plays as. Written only by
 // /api/pass/select (on-chain ownership check); revalidated hourly on login.
-@modelOptions({ schemaOptions: { _id: false }, options: { allowMixed: Severity.ALLOW } })
+@modelOptions({ schemaOptions: { _id: false } })
 export class UserPass {
   @prop({ type: Number, required: true })
   index!: number
@@ -41,31 +41,9 @@ export class UserPass {
 
   @prop({ type: Date, required: true })
   verifiedAt!: Date
-
-  // All 120 on-chain personality traits (name → 1..10). Filled at pass select,
-  // backfilled by /api/world/state for passes that predate Bali.
-  @prop({ type: () => Object })
-  traits?: Record<string, number>
 }
 
-// Public reputation from Bali pair/commons games. Bumped at window resolution.
-@modelOptions({ schemaOptions: { _id: false } })
-export class UserRep {
-  @prop({ type: Number, required: true, default: 0 })
-  helped!: number
-
-  @prop({ type: Number, required: true, default: 0 })
-  stole!: number
-
-  @prop({ type: Number, required: true, default: 0 })
-  gave!: number
-
-  @prop({ type: Number, required: true, default: 0 })
-  took!: number
-}
-
-@index({ 'pass.index': 1 })
-@modelOptions({ schemaOptions: { timestamps: true, id: false }, options: { allowMixed: Severity.ALLOW } })
+@modelOptions({ schemaOptions: { timestamps: true, id: false } })
 export class User extends TimeStamps {
   @prop({ type: Number, required: true, unique: true })
   id!: number
@@ -108,9 +86,6 @@ export class User extends TimeStamps {
   @prop({ type: () => UserPass })
   pass?: UserPass
 
-  @prop({ type: () => UserRep })
-  rep?: UserRep
-
   @prop({ type: Number })
   lastSendedPlace?: number // for notification purposes
 
@@ -124,24 +99,6 @@ export class User extends TimeStamps {
 
   @prop({ type: Date })
   mintedAt?: Date
-
-  // Community: stamped once by /api/auth/login. Missing ⇒ never opened the app
-  // (a shell created from a chat tip or a chat join).
-  @prop({ type: Date })
-  firstLoginAt?: Date
-
-  // Shell created by the community feature (join via invite link / tipped as
-  // a stranger). Login pays the inviter's drop only for these.
-  @prop({ type: Boolean })
-  joinedViaChat?: boolean
-
-  // The one-time "open the bot to claim" reply went out.
-  @prop({ type: Date })
-  communityNudgedAt?: Date
-
-  // chatId -> personal invite url, created lazily by /api/users/community.
-  @prop({ type: () => Object })
-  inviteLinks?: Record<string, string>
 
   @prop({ type: Boolean })
   diceWinner?: boolean
@@ -205,63 +162,6 @@ export async function ensureLegacyStateMigration(): Promise<number> {
     { $set: { state: UserState.WaitNothing } },
   )
   return res.modifiedCount
-}
-
-// Community: everyone who existed before the feature counts as "registered",
-// so nobody is nudged or pays an invite drop retroactively. Chat-created
-// shells carry joinedViaChat and are left alone. Idempotent; runs at boot.
-export async function ensureFirstLoginMigration(): Promise<number> {
-  const res = await UserModel.updateMany(
-    { firstLoginAt: { $exists: false }, joinedViaChat: { $ne: true } },
-    [{ $set: { firstLoginAt: '$createdAt' } }],
-    { updatePipeline: true },
-  )
-  return res.modifiedCount
-}
-
-// CAS: stamps firstLoginAt only when absent. True ⇒ this call was the first login.
-export async function setFirstLoginAt(userId: number, now: Date): Promise<boolean> {
-  const res = await UserModel.updateOne(
-    { id: userId, firstLoginAt: { $exists: false } },
-    { $set: { firstLoginAt: now } },
-  )
-  return res.modifiedCount === 1
-}
-
-// First invite link wins; wallet-bound users are never re-attributed.
-export async function setChatReferral(
-  joinerId: number,
-  inviterId: number,
-  language: 'en' | 'ru',
-): Promise<boolean> {
-  const res = await UserModel.updateOne(
-    { id: joinerId, wallet: { $exists: false }, referalId: { $exists: false } },
-    { $set: { referalId: inviterId, joinedViaChat: true, language, languageSelected: true } },
-  )
-  return res.modifiedCount === 1
-}
-
-export async function markJoinedViaChat(userId: number): Promise<void> {
-  await UserModel.updateOne(
-    { id: userId, firstLoginAt: { $exists: false } },
-    { $set: { joinedViaChat: true } },
-  )
-}
-
-export async function markCommunityNudged(userId: number, now: Date): Promise<void> {
-  await UserModel.updateOne({ id: userId }, { $set: { communityNudgedAt: now } })
-}
-
-export async function setInviteLink(userId: number, chatId: number, url: string): Promise<void> {
-  await UserModel.updateOne({ id: userId }, { $set: { [`inviteLinks.${chatId}`]: url } })
-}
-
-export async function countInvitedLoggedIn(userId: number): Promise<number> {
-  return UserModel.countDocuments({
-    referalId: userId,
-    joinedViaChat: true,
-    firstLoginAt: { $exists: true },
-  })
 }
 
 export async function findOrCreateUser(id: number): Promise<UserDoc | null> {
@@ -397,40 +297,11 @@ export async function markUserMinted(
 // Store (or refresh) the pass snapshot after an on-chain ownership check.
 export async function setUserPass(
   userId: number,
-  pass: { index: number, address: string, name: string, image: string, traits?: Record<string, number> },
+  pass: { index: number, address: string, name: string, image: string },
   verifiedAt: Date,
 ): Promise<void> {
-  const next: Record<string, unknown> = { index: pass.index, address: pass.address, name: pass.name, image: pass.image, verifiedAt }
-  if (pass.traits) next.traits = pass.traits
-  const existing = pass.traits ? null : await UserModel.findOne({ id: userId }, { 'pass.traits': 1 }).lean()
-  const keep = (existing as { pass?: { traits?: Record<string, number> } } | null)?.pass?.traits
-  if (keep) next.traits = keep
-  await UserModel.findOneAndUpdate({ id: userId }, { $set: { pass: next } })
-}
-
-export async function setPassTraits(userId: number, traits: Record<string, number>): Promise<void> {
-  await UserModel.findOneAndUpdate({ id: userId, pass: { $exists: true } }, { $set: { 'pass.traits': traits } })
-}
-
-export async function bumpRep(
-  userId: number,
-  delta: { helped?: number, stole?: number, gave?: number, took?: number },
-): Promise<void> {
-  const inc: Record<string, number> = {}
-  for (const [key, value] of Object.entries(delta)) {
-    if (value) inc[`rep.${key}`] = value
-  }
-  if (Object.keys(inc).length === 0) return
-  await UserModel.findOneAndUpdate({ id: userId }, { $inc: inc })
-}
-
-export async function findUserByPassIndex(index: number): Promise<UserDoc | null> {
-  return UserModel.findOne({ 'pass.index': index }) as unknown as Promise<UserDoc | null>
-}
-
-export async function findUsersByIds(ids: number[]): Promise<UserDoc[]> {
-  if (ids.length === 0) return []
-  return UserModel.find({ id: { $in: ids } }) as unknown as Promise<UserDoc[]>
+  const { index, address, name, image } = pass
+  await UserModel.findOneAndUpdate({ id: userId }, { $set: { pass: { index, address, name, image, verifiedAt } } })
 }
 
 // Drop the snapshot when the NFT is no longer in the bound wallet.

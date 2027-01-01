@@ -42,7 +42,13 @@ test('getBalanceChangeTypeName maps the generation sink type', () => {
   assert.equal(getBalanceChangeTypeName(9), 'Generation')
 })
 
-test('Tip and Invite ledger types resolve to their names', () => {
-  assert.equal(getBalanceChangeTypeName(BalanceChangeType.Tip), 'Tip')
-  assert.equal(getBalanceChangeTypeName(BalanceChangeType.Invite), 'Invite')
+test('legacy Bali/community ledger types keep their numbers and names', () => {
+  assert.equal(BalanceChangeType.Stake, 11)
+  assert.equal(BalanceChangeType.Payout, 12)
+  assert.equal(BalanceChangeType.Tip, 13)
+  assert.equal(BalanceChangeType.Invite, 14)
+  assert.equal(getBalanceChangeTypeName(11), 'Stake')
+  assert.equal(getBalanceChangeTypeName(12), 'Payout')
+  assert.equal(getBalanceChangeTypeName(13), 'Tip')
+  assert.equal(getBalanceChangeTypeName(14), 'Invite')
 })

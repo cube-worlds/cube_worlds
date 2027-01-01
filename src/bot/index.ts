@@ -7,18 +7,15 @@ import { session, Bot as TelegramBot } from 'grammy'
 import { createContextConstructor } from '#root/bot/context'
 import {
   collectionFeature,
-  communityFeature,
   helpFeature,
   lineFeature,
   parametersFeature,
   queueFeature,
   removedCommandsFeature,
-  resolveFeature,
   startFeature,
   statsFeature,
   topupFeature,
   transactionFeature,
-  treasuryFeature,
   unhandledFeature,
   whalesFeature,
 } from '#root/bot/features/index'
@@ -59,12 +56,16 @@ export function createBot(token: string, options: Options) {
   protectedBot.use(
     session({
       initial: () => ({}),
+      // pre_checkout_query has no chat; without a key i18n throws and the payment dies.
+      getSessionKey: ctx => (ctx.chatId ?? ctx.from?.id)?.toString(),
       storage: sessionStorage,
     }),
   )
   protectedBot.use(slapReaction)
   protectedBot.use(i18n)
-  protectedBot.use(communityFeature) // group chats: must precede attachUser
+  // Group and channel updates stop here: no replies, no User upserts.
+  // Chatless updates (pre_checkout_query) pass through.
+  protectedBot.filter(ctx => ctx.chat !== undefined && ctx.chat.type !== 'private', () => {})
   protectedBot.use(attachUser)
   protectedBot.use(queueMenu)
 
@@ -79,8 +80,6 @@ export function createBot(token: string, options: Options) {
   protectedBot.use(lineFeature)
   protectedBot.use(transactionFeature)
   protectedBot.use(userFeature)
-  protectedBot.use(resolveFeature)
-  protectedBot.use(treasuryFeature)
   protectedBot.use(topupFeature)
 
   // catches deleted commands; must be after all kept features
