@@ -52,10 +52,6 @@ export async function countAllBalanceRecords(): Promise<number> {
   return BalanceModel.countDocuments()
 }
 
-export async function countUserBalanceRecords(userId: number): Promise<number> {
-  return BalanceModel.countDocuments({ userId })
-}
-
 export async function addChangeBalanceRecord(
   userId: number,
   amount: bigint,
@@ -83,7 +79,7 @@ export async function getAggregatedBalance(userId: number): Promise<bigint> {
       },
     },
   ])
-  return balance[0].amount
+  return balance[0]?.amount ?? 0n
 }
 
 export async function getUserBalanceRecords(

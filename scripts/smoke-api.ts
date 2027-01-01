@@ -227,7 +227,7 @@ async function run() {
       const body = await post<Record<string, unknown>>('/api/auth/login', { initData })
       expect(body.error === undefined, `error=${body.error}`)
       expect(body.id === SMOKE_USER.id, `id=${body.id}`)
-      expect(body.balance === '0', `balance=${body.balance}`)
+      expect(body.balance === '1000', `balance=${body.balance}`)
       expect(body.minted === false, `minted=${body.minted}`)
     })
 
@@ -273,7 +273,7 @@ async function run() {
       expect(Number(body.rawClaimAmount) > 0, `rawClaimAmount=${body.rawClaimAmount}`)
       expect(Number(body.streakDays) === 1, `streakDays=${body.streakDays}`)
       balanceAfterClaim = BigInt(body.balance as string)
-      expect(balanceAfterClaim === BigInt(body.claimedAmount as number), 'balance != claimedAmount')
+      expect(balanceAfterClaim === 1000n + BigInt(body.claimedAmount as number), 'balance != starting grant + claimedAmount')
     })
 
     await step('POST /api/mint/generate debits, fails on the fake Stability key, and refunds', async () => {

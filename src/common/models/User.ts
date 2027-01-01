@@ -10,9 +10,9 @@ import {
   addChangeBalanceRecord,
   BalanceChangeType,
   countAllBalanceRecords,
-  countUserBalanceRecords,
   getAggregatedBalance,
 } from '#root/common/models/Balance'
+import { config } from '#root/config'
 import { logger } from '#root/logger'
 
 export enum UserState {
@@ -164,19 +164,31 @@ export async function ensureLegacyStateMigration(): Promise<number> {
   return res.modifiedCount
 }
 
+// New accounts get STARTING_VOTES in the same atomic upsert that creates them,
+// so concurrent first contacts (webview login + bot /start) grant it once.
 export async function findOrCreateUser(id: number): Promise<UserDoc | null> {
-  const isEmptyRecords = (await countUserBalanceRecords(id)) === 0
-  if (isEmptyRecords) {
-    await addChangeBalanceRecord(id, BigInt(0), BalanceChangeType.Initial)
+  const grant = BigInt(config.STARTING_VOTES)
+  const upsert = () =>
+    UserModel.findOneAndUpdate(
+      { id },
+      { $setOnInsert: { votes: grant } },
+      { upsert: true, new: true, includeResultMetadata: true },
+    )
+  const result = await upsert().catch((error: { code?: number }) => {
+    // Lost the race to insert: the winner's document is there now.
+    if (error.code === 11000) return upsert()
+    throw error
+  })
+  if (result.lastErrorObject?.upserted) {
+    try {
+      await addChangeBalanceRecord(id, grant, BalanceChangeType.Initial)
+    } catch (recordError) {
+      // No ledger row, no account: the next request starts clean.
+      await UserModel.deleteOne({ id })
+      throw recordError
+    }
   }
-  return UserModel.findOneAndUpdate(
-    { id },
-    {},
-    {
-      upsert: true,
-      new: true,
-    },
-  ) as unknown as Promise<UserDoc | null>
+  return result.value as unknown as UserDoc | null
 }
 
 export async function findUserByAddress(

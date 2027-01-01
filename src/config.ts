@@ -70,8 +70,10 @@ function createConfigFromEnvironment(environment: NodeJS.ProcessEnv) {
     TELEMETREE_PROJECT_ID: z.string(),
     // Umami website id (public). Empty ⇒ no analytics events (dev, staging, tests).
     UMAMI_WEBSITE_ID: z.string().default(''),
+    // $CUBE credited once to every newly created account. Existing ones keep theirs.
+    STARTING_VOTES: z.number().int().min(0).default(1000),
     // Price of one NFT-image generation try, in $CUBE (votes). Tunable.
-    GENERATION_TRY_COST_VOTES: z.number().int().default(100),
+    GENERATION_TRY_COST_VOTES: z.number().int().default(500),
     // Telegram Stars top-up: $CUBE (votes) credited per 1 Star. Tunable.
     STARS_TOPUP_VOTES_PER_STAR: z.number().int().default(10),
     // $CUBE credited to the referrer when an invited user's pass is minted.

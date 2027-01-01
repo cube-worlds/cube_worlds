@@ -205,6 +205,34 @@ test('a pre_checkout_query carries no chat and still reaches the top-up handler'
   assert.ok(calls.some(c => c.method === 'answerPreCheckoutQuery'))
 })
 
+test('a new account gets the starting grant exactly once under concurrent first contact', async () => {
+  const { findOrCreateUser, findUserById } = await import('#root/common/models/User')
+  const { getAggregatedBalance, getUserBalanceRecords } = await import('#root/common/models/Balance')
+  assert.equal(await getAggregatedBalance(8101), 0n)
+  await Promise.all(Array.from({ length: 5 }, () => findOrCreateUser(8101)))
+  assert.equal((await findUserById(8101))!.votes, 1000n)
+  const rows = await getUserBalanceRecords(8101)
+  assert.deepEqual(rows.map(r => [r.type, r.amount]), [[0, 1000n]])
+})
+
+test('an existing account keeps its balance', async () => {
+  const { debitVotes, findOrCreateUser } = await import('#root/common/models/User')
+  await findOrCreateUser(8102)
+  await debitVotes(8102, 400n, 9)
+  assert.equal((await findOrCreateUser(8102))!.votes, 600n)
+})
+
+test('a failed grant ledger write leaves no account behind, so the next contact starts clean', async (t) => {
+  const { findOrCreateUser, findUserById } = await import('#root/common/models/User')
+  const save = t.mock.method(mongoose.models.Balance.prototype, 'save', async () => {
+    throw new Error('ledger down')
+  })
+  await assert.rejects(findOrCreateUser(8103), /ledger down/)
+  assert.equal(await findUserById(8103), null)
+  save.mock.restore()
+  assert.equal((await findOrCreateUser(8103))!.votes, 1000n)
+})
+
 test.after(async () => {
   await mongoose.disconnect()
   await mongo.stop()
