@@ -120,7 +120,7 @@ export function MintFlow({ username, onBalance, onRefreshLogin, onNeedWallet, on
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: 24, textAlign: 'center' }}>
         <div className="px-step" style={{ letterSpacing: 2 }}>PASS MINTED</div>
         {status.image && (
-          <img src={status.image} alt="your pass" style={{ width: 180, height: 180, imageRendering: 'pixelated', border: '4px solid var(--cw-gold)', boxShadow: '0 0 0 4px var(--cw-gold-deep)' }} />
+          <img src={status.image} alt="your pass" style={{ width: 180, height: 180, border: '4px solid var(--cw-gold)', boxShadow: '0 0 0 4px var(--cw-gold-deep)' }} />
         )}
         <div className="px-title" style={{ fontSize: 14, lineHeight: 1.7 }}>
           WELCOME,

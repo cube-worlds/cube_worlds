@@ -233,6 +233,16 @@ test('a failed grant ledger write leaves no account behind, so the next contact 
   assert.equal((await findOrCreateUser(8103))!.votes, 1000n)
 })
 
+test('only a draft that is in review can be claimed for minting, and only once', async () => {
+  const { claimUserForMint, findOrCreateUser, UserState } = await import('#root/common/models/User')
+  const user = (await findOrCreateUser(8104))!
+  assert.equal(await claimUserForMint(8104), false, 'never submitted')
+  user.state = UserState.Submited
+  await user.save()
+  assert.equal(await claimUserForMint(8104), true)
+  assert.equal(await claimUserForMint(8104), false, 'already claimed')
+})
+
 test.after(async () => {
   await mongoose.disconnect()
   await mongo.stop()

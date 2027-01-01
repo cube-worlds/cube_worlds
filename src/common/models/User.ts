@@ -237,10 +237,11 @@ export async function countMinted(): Promise<number> {
 }
 
 // Atomic CAS into the minting guard — only the first caller wins, so a
-// double-approve mints exactly once. Returns true if this call claimed it.
+// double-approve mints exactly once, and only a draft still in review qualifies.
+// Returns true if this call claimed it.
 export async function claimUserForMint(userId: number): Promise<boolean> {
   const claimed = await UserModel.findOneAndUpdate(
-    { id: userId, minted: false, mintingInProgress: { $ne: true } },
+    { id: userId, minted: false, state: UserState.Submited, mintingInProgress: { $ne: true } },
     { $set: { mintingInProgress: true } },
     { new: true },
   )

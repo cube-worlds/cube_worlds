@@ -20,7 +20,7 @@ A Telegram Mini App on the TON blockchain. **v3 is mint-pass-first**: turn your 
 - 🪙 **DB-only $CUBE** — `User.votes` + the append-only `Balance` ledger are canonical; no on-chain jetton. Faucets: daily claim streak, referrals (rewarded when the invitee's pass is minted), TON donations from the bound wallet, Telegram Stars top-up. Sink: generation tries.
 - 🔐 **Cryptographic wallet binding** — TON Connect `ton_proof` (Ed25519 over a stateless HMAC nonce); donations are credited by an on-chain watcher matched to the bound wallet.
 - 📱 **React Mini App** — Vite + React 19 + TonConnect, pixel design system (Press Start 2P / VT323, dark purple + gold), served under `/game`; a static landing owns the root.
-- 🧪 **Tested + smoke-tested** — 542 tests on the Node.js built-in runner, plus `npm run smoke:api`: boots the real app with fake secrets against a throwaway Mongo and drives the API end-to-end.
+- 🧪 **Tested + smoke-tested** — 545 tests on the Node.js built-in runner, plus `npm run smoke:api`: boots the real app with fake secrets against a throwaway Mongo and drives the API end-to-end.
 
 ## 🏗️ Architecture
 
@@ -85,7 +85,7 @@ The Telegram Mini App URL must point at **`/game`** — the landing owns the roo
 | `npm run build:all`           | Backend (`tsc`) + landing + frontend (`vite build`).                 |
 | `npm run lint`                | Lint with @antfu/eslint-config.                                      |
 | `npm run typecheck`           | `tsc --noEmit` strict.                                               |
-| `npm run test:backend`        | 542 tests (Node built-in test runner).                               |
+| `npm run test:backend`        | 545 tests (Node built-in test runner).                               |
 | `npm run test:coverage`       | Coverage via Node's `--experimental-test-coverage`.                  |
 | `npm run smoke:api`           | Boots the real app (STAGING, fake secrets, throwaway Mongo) and drives the API end-to-end. `SMOKE_MONGO_URI` overrides the memory server. |
 | `CHECK_MONGO_URI=… npx tsx scripts/check-prod-users.ts` | Read-only pre-cutover check of a v1 production database against the v3 models. |

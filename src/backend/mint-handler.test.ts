@@ -200,6 +200,65 @@ test('POST /generate refunds the try when generation fails', async (t) => {
   assert.equal(ctx.persistCalls.length, 0, 'nothing persisted on failure')
 })
 
+test('POST /generate refunds the try when the draft cannot be saved', async (t) => {
+  const ctx = await createContext(baseUser({ votes: 500n }), {
+    persistDraft: async () => {
+      throw new Error('mongo down')
+    },
+  })
+  t.after(() => ctx.app.close())
+
+  const res = await ctx.app.inject({
+    method: 'POST',
+    url: '/api/mint/generate',
+    payload: { initData: 'signed' },
+  })
+
+  assert.equal(res.json().error, 'Generation failed — your try was refunded')
+  assert.deepEqual(ctx.refundCalls, [1001])
+})
+
+test('a running generation blocks a submit and a second paid try, then releases', async (t) => {
+  let finish!: () => void
+  const running = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  let started!: () => void
+  const generating = new Promise<void>((resolve) => {
+    started = resolve
+  })
+  const ctx = await createContext(
+    baseUser({ image: '/data/alice/old.png', description: 'old draft' }),
+    {
+      generateDraft: async () => {
+        started()
+        await running
+        return { image: '/data/alice/alice_0.png', description: 'new draft' }
+      },
+    },
+  )
+  t.after(() => ctx.app.close())
+  const post = async (action: string) => {
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/mint/${action}`,
+      payload: { initData: 'signed' },
+    })
+    return res.json()
+  }
+
+  const first = post('generate')
+  await generating
+  assert.match((await post('submit')).error, /still running/)
+  assert.match((await post('generate')).error, /still running/)
+  assert.deepEqual(ctx.submitCalls, [], 'the old draft never reached review')
+  assert.deepEqual(ctx.debitCalls, [1001], 'only the first try was paid')
+
+  finish()
+  assert.equal((await first).description, 'new draft')
+  assert.equal((await post('submit')).ok, true, 'released afterwards')
+})
+
 test('POST /generate refuses for an already-minted user without debiting', async (t) => {
   const ctx = await createContext(baseUser({ minted: true }))
   t.after(() => ctx.app.close())

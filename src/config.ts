@@ -66,10 +66,10 @@ function createConfigFromEnvironment(environment: NodeJS.ProcessEnv) {
     TESTNET: z.boolean().default(true),
     // Claude writes the forge brief, through our gateway (Anthropic Messages API).
     AI_GATEWAY_URL: z.string().url().default('https://gateway.nextgensoft.co'),
-    AI_GATEWAY_KEY: z.string(),
+    AI_GATEWAY_KEY: z.string().min(1),
     AI_TEXT_MODEL: z.string().default('claude-opus-5-6'),
     // FLUX repaints the photo, called directly on OpenRouter.
-    OPENROUTER_API_KEY: z.string(),
+    OPENROUTER_API_KEY: z.string().min(1),
     AI_IMAGE_MODEL: z.string().default('black-forest-labs/flux.2-klein-4b'),
     TELEMETREE_API_KEY: z.string(),
     TELEMETREE_PROJECT_ID: z.string(),
