@@ -15,12 +15,11 @@ export interface PassHandlerDependencies {
   listPasses: (ownerAddress: string) => Promise<Pass[]>
   setUserPass: (userId: number, pass: Pass, verifiedAt: Date) => Promise<void>
   logError: (message: string) => void
-  fetchTraits: (contentUri: string) => Promise<Record<string, number>>
 }
 
 // Subset of toncenter v3 GET /api/v3/nft/items we read.
 export interface NftItemsResponse {
-  nft_items: Array<{ address: string, index: string, owner_address?: string, content?: { uri?: string } }>
+  nft_items: Array<{ address: string, index: string, owner_address?: string }>
   metadata?: Record<string, { token_info?: Array<{ name?: string, image?: string }> }>
 }
 
@@ -35,7 +34,6 @@ export function parseNftItems(body: NftItemsResponse): Pass[] {
       address: Address.parse(item.address).toString({ bounceable: true }),
       name: info?.name ?? `Pass #${index}`,
       image: passImageUrl(info?.image),
-      contentUri: item.content?.uri,
     }
   })
 }
@@ -131,16 +129,8 @@ export function buildPassHandler(dependencies: PassHandlerDependencies) {
           if (!found) {
             return reply.code(403).send({ error: 'This pass is not in your wallet', code: 'not_owned' })
           }
-          let traits: Record<string, number> | undefined
-          if (found.contentUri) {
-            try {
-              traits = await dependencies.fetchTraits(found.contentUri)
-            } catch (err) {
-              dependencies.logError(`Trait fetch failed for pass ${found.index}: ${(err as Error).message}`)
-            }
-          }
           const verifiedAt = new Date()
-          const stored: Pass = { index: found.index, address: found.address, name: found.name, image: found.image, ...(traits ? { traits } : {}) }
+          const stored: Pass = { index: found.index, address: found.address, name: found.name, image: found.image }
           await dependencies.setUserPass(user.id, stored, verifiedAt)
           return loginPayload(
             {

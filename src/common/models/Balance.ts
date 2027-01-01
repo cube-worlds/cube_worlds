@@ -16,10 +16,10 @@ export enum BalanceChangeType {
   Trade = 8, // legacy (was the on-chain jetton exchange, removed)
   Generation = 9, // CUBE sink: paid NFT-image generation try
   StarsTopup = 10, // CUBE faucet: purchased with Telegram Stars
-  Stake = 11, // CUBE sink: Bali visit stake/fee (negative) or refund (positive)
-  Payout = 12, // CUBE faucet: Bali window payout
-  Tip = 13, // CUBE faucet: received a holder's chat tip
-  Invite = 14, // CUBE faucet: an invited chat member opened the app for the first time
+  Stake = 11, // legacy (Bali/community, removed)
+  Payout = 12, // legacy (Bali/community, removed)
+  Tip = 13, // legacy (Bali/community, removed)
+  Invite = 14, // legacy (Bali/community, removed)
 }
 
 export function getBalanceChangeTypeName(

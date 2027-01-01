@@ -5,7 +5,6 @@ import { Address } from '@ton/core'
 import { folderPath } from '#root/common/helpers/files'
 import { findUserById, setUserPass } from '#root/common/models/User'
 import { config } from '#root/config'
-import { parseTraits } from '#root/game/traits'
 import { logger } from '#root/logger'
 import { defaultParseInitData, defaultValidateInitData } from './init-data'
 import {
@@ -79,39 +78,6 @@ function ipfsGateways(): string[] {
   ]
 }
 
-// The item content JSON holds the 120 personality traits under `attributes`.
-export async function fetchTraitsFromContent(contentUri: string): Promise<Record<string, number>> {
-  if (!contentUri.startsWith('ipfs://') && !contentUri.startsWith('https://')) {
-    throw new Error('unsupported content uri scheme')
-  }
-  const urls = contentUri.startsWith('ipfs://')
-    ? ipfsGateways().map((gateway) => `${gateway}${contentUri.slice('ipfs://'.length)}`)
-    : [contentUri]
-  const failures: string[] = []
-  for (const url of urls) {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(10_000) })
-      if (!response.ok) {
-        failures.push(`${url} ${response.status}`)
-        continue
-      }
-      const json = (await response.json()) as { attributes?: unknown }
-      return parseTraits(json.attributes)
-    } catch (err) {
-      failures.push(`${url} ${(err as Error).message}`)
-    }
-  }
-  throw new Error(`content json unreachable: ${failures.join(', ')}`)
-}
-
-// Backfill for passes selected before Bali: item → content uri → traits.
-export async function loadTraitsForPassAddress(passAddress: string): Promise<Record<string, number>> {
-  const item = await fetchNftItem(passAddress)
-  const uri = item?.content?.uri
-  if (!uri) throw new Error('pass has no content uri')
-  return fetchTraitsFromContent(uri)
-}
-
 function createIpfsCache() {
   return buildIpfsCache({
     fetch,
@@ -143,7 +109,6 @@ export function createPassHandler() {
     listPasses: listAndWarmPasses,
     setUserPass,
     logError: (message) => logger.error(message),
-    fetchTraits: fetchTraitsFromContent,
   })
 
   return async function passPlugin(fastify: FastifyInstance) {
