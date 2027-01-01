@@ -6,7 +6,7 @@ import { imageContentType, sanitizeFilename } from '#root/common/helpers/files'
 
 // Disk cache for NFT art living on IPFS. Public gateways answer 429 to
 // browsers on any real traffic, so the webview never talks to them: it asks
-// us, we fetch once through whichever gateway answers, and serve from disk
+// us, we fetch once from our own IPFS node, and serve from disk
 // forever after.
 //
 // The route in front of this is unauthenticated (it is an <img> src — no
