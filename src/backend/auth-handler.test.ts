@@ -16,8 +16,6 @@ interface StubUser {
   name?: string
   wallet?: string
   referalId?: number
-  joinedViaChat?: boolean
-  firstLoginAt?: Date
   votes: bigint
   minted: boolean
   state: string
@@ -35,8 +33,6 @@ interface AuthTestContext {
   verifyCalls: Array<{ passAddress: string, ownerAddress: string }>
   setPassCalls: Array<{ userId: number, index: number, verifiedAt: Date }>
   clearPassCalls: number[]
-  firstLogins: number[]
-  inviterCredits: number[]
 }
 
 function toResolvedUser(user: StubUser): ResolvedUser {
@@ -72,8 +68,6 @@ async function createAuthTestContext(
   const verifyCalls: Array<{ passAddress: string, ownerAddress: string }> = []
   const setPassCalls: Array<{ userId: number, index: number, verifiedAt: Date }> = []
   const clearPassCalls: number[] = []
-  const firstLogins: number[] = []
-  const inviterCredits: number[] = []
 
   const dependencies: AuthHandlerDependencies = {
     validateInitData: () => {},
@@ -110,14 +104,6 @@ async function createAuthTestContext(
     clearUserPass: async (userId) => {
       clearPassCalls.push(userId)
     },
-    setFirstLoginAt: async (userId: number) => {
-      const user = users.get(userId)
-      if (!user || user.firstLoginAt) return false
-      user.firstLoginAt = new Date()
-      firstLogins.push(userId)
-      return true
-    },
-    creditInviter: async (inviterId: number) => { inviterCredits.push(inviterId) },
     ...overrides,
   }
 
@@ -133,8 +119,6 @@ async function createAuthTestContext(
     verifyCalls,
     setPassCalls,
     clearPassCalls,
-    firstLogins,
-    inviterCredits,
   }
 }
 
@@ -489,72 +473,43 @@ test('login with a stale pass that left the wallet clears it', async (t) => {
   assert.deepEqual(ctx.clearPassCalls, [1001])
 })
 
-test('first login stamps firstLoginAt and pays the inviter for chat-invited users', async (t) => {
-  const ctx = await createAuthTestContext()
-  t.after(() => ctx.app.close())
-  ctx.users.set(1001, createStubUser({ joinedViaChat: true, referalId: 2002 }))
-  await ctx.app.inject({ method: 'POST', url: '/api/auth/login', payload: { initData: 'x' } })
-  assert.deepEqual(ctx.firstLogins, [1001])
-  assert.deepEqual(ctx.inviterCredits, [2002])
-})
-
-test('a second login pays nothing', async (t) => {
-  const ctx = await createAuthTestContext()
-  t.after(() => ctx.app.close())
-  ctx.users.set(1001, createStubUser({ joinedViaChat: true, referalId: 2002, firstLoginAt: new Date() }))
-  await ctx.app.inject({ method: 'POST', url: '/api/auth/login', payload: { initData: 'x' } })
-  assert.deepEqual(ctx.firstLogins, [])
-  assert.deepEqual(ctx.inviterCredits, [])
-})
-
-test('app deep-link referrals stamp firstLoginAt but pay no login drop', async (t) => {
-  const ctx = await createAuthTestContext()
-  t.after(() => ctx.app.close())
-  ctx.users.set(1001, createStubUser({ referalId: 2002 }))
-  await ctx.app.inject({ method: 'POST', url: '/api/auth/login', payload: { initData: 'x' } })
-  assert.deepEqual(ctx.firstLogins, [1001])
-  assert.deepEqual(ctx.inviterCredits, [])
-})
-
-test('a tipped stranger who later opens an app deep-link does not pay the deep-link referrer a chat-invite drop', async (t) => {
-  // markJoinedViaChat (give-tip.ts) sets joinedViaChat without ever touching
-  // referalId — unlike setChatReferral (a real invite-link join), which sets
-  // both together. So this user has joinedViaChat=true but no referalId yet.
-  const taggedStranger = createStubUser({ joinedViaChat: true, referalId: undefined, wallet: undefined })
-  const deepLinkReferrer = createStubUser({ id: 9009 })
-  const users = new Map<number, StubUser>([
-    [1001, taggedStranger],
-    [9009, deepLinkReferrer],
-  ])
-  const lookup = async (id: number) => {
-    const user = users.get(id)
-    return user ? toResolvedUser(user) : null
-  }
-  const ctx = await createAuthTestContext({ findUserById: lookup, findOrCreateUser: lookup })
-  t.after(() => ctx.app.close())
-
-  const response = await ctx.app.inject({
-    method: 'POST',
-    url: '/api/auth/login',
-    payload: { initData: 'x', referId: '9009' },
+test('a non-numeric start param is never stored as a referral', async (t) => {
+  const lookups: number[] = []
+  const ctx = await createAuthTestContext({
+    findUserById: async (id) => {
+      lookups.push(id)
+      return null
+    },
   })
-
-  // The unrelated deep-link referral still gets recorded normally...
-  assert.equal(response.json().referalId, 9009)
-  assert.equal(taggedStranger.referalId, 9009)
-  // ...but the chat-invite login drop must never go to it: nobody actually
-  // sent this user a chat invite link.
-  assert.deepEqual(ctx.firstLogins, [1001])
-  assert.deepEqual(ctx.inviterCredits, [])
+  t.after(() => ctx.app.close())
+  for (const referId of ['bali_ubud', 'meet_ab12cd', 'pass_12']) {
+    const res = await ctx.app.inject({ method: 'POST', url: '/api/auth/login', payload: { initData: 'x', referId } })
+    assert.equal(res.json().error, undefined)
+    assert.equal(res.json().id, 1001)
+    assert.equal(ctx.users.get(1001)!.referalId, undefined)
+  }
+  // Number('pass_12') is NaN, which a real Mongo lookup rejects — failing the login.
+  assert.deepEqual(lookups, [])
+  assert.deepEqual(ctx.errorLogs, [])
 })
 
-test('inviter credit failure is logged and does not fail the login', async (t) => {
-  const ctx = await createAuthTestContext({ creditInviter: async () => { throw new Error('mongo down') } })
+test('a user document carrying removed fields logs in normally', async (t) => {
+  const ctx = await createAuthTestContext()
   t.after(() => ctx.app.close())
-  ctx.users.set(1001, createStubUser({ joinedViaChat: true, referalId: 2002 }))
-  const response = await ctx.app.inject({ method: 'POST', url: '/api/auth/login', payload: { initData: 'x' } })
-  assert.equal(response.statusCode, 200)
-  assert.ok(ctx.errorLogs.some(m => m.includes('Invite credit failed')))
+  const legacy = {
+    rep: { helped: 3, gave: 1 },
+    inviteLinks: { '-100': 'https://t.me/+x' },
+    joinedViaChat: true,
+    firstLoginAt: new Date(0),
+    communityNudgedAt: new Date(0),
+    pass: { ...FRESH_PASS, traits: { Charm: 10 } },
+  }
+  Object.assign(ctx.users.get(1001)!, legacy, { wallet: 'EQ_WALLET' })
+  const res = await ctx.app.inject({ method: 'POST', url: '/api/auth/login', payload: { initData: 'x' } })
+  const body = res.json()
+  assert.equal(res.statusCode, 200)
+  assert.equal(body.holder, true)
+  assert.ok(!('traits' in body.pass))
 })
 
 test('login keeps a stale pass when the provider fails', async (t) => {

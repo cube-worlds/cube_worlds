@@ -7,7 +7,6 @@ import { session, Bot as TelegramBot } from 'grammy'
 import { createContextConstructor } from '#root/bot/context'
 import {
   collectionFeature,
-  communityFeature,
   helpFeature,
   lineFeature,
   parametersFeature,
@@ -62,7 +61,9 @@ export function createBot(token: string, options: Options) {
   )
   protectedBot.use(slapReaction)
   protectedBot.use(i18n)
-  protectedBot.use(communityFeature) // group chats: must precede attachUser
+  // Group and channel updates stop here: no replies, no User upserts.
+  // Chatless updates (pre_checkout_query) pass through.
+  protectedBot.filter(ctx => ctx.chat !== undefined && ctx.chat.type !== 'private', () => {})
   protectedBot.use(attachUser)
   protectedBot.use(queueMenu)
 
