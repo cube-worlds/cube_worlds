@@ -1,4 +1,5 @@
 import type { Api } from 'grammy'
+import type { ForgeDependencies } from '#root/common/helpers/forge'
 import type { MintHandlerDependencies, MintUser } from './mint-handler'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -77,14 +78,15 @@ function gateway(): Anthropic {
   return anthropic
 }
 
-const forge = buildForge({
+export const forgeDependencies: ForgeDependencies = {
   createMessage: params => gateway().messages.create(params),
   fetch,
   textModel: () => config.AI_TEXT_MODEL,
   imageModel: () => config.AI_IMAGE_MODEL,
   imageApiKey: () => config.OPENROUTER_API_KEY,
   normalize: normalizeToSquarePng,
-})
+}
+const forge = buildForge(forgeDependencies)
 
 function createDefaultDependencies(api: Api): MintHandlerDependencies {
   const tryCost = () => BigInt(config.GENERATION_TRY_COST_VOTES)
