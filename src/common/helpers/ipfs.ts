@@ -121,8 +121,3 @@ export const pinJSONToIPFS = defaultClient.pinJSONToIPFS
 export function linkToIPFSImage(hash: string) {
   return new URL(`/api/pass/image/${hash}`, config.WEB_APP_URL).href
 }
-
-// The image route rejects non-images, so JSON goes through a public gateway.
-export function linkToIPFSJson(hash: string) {
-  return `https://ipfs.io/ipfs/${hash}`
-}

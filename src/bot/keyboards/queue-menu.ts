@@ -3,7 +3,7 @@ import type { User, UserDoc } from '#root/common/models/User'
 import { Menu } from '@grammyjs/menu'
 import { InputFile } from 'grammy'
 import { MintAction, mintActionData } from '#root/bot/callback-data/mint-action'
-import { linkToIPFSImage, linkToIPFSJson } from '#root/common/helpers/ipfs'
+import { linkToIPFSImage } from '#root/common/helpers/ipfs'
 import { findQueue } from '#root/common/models/User'
 
 export function photoCaption(user: User) {
@@ -12,7 +12,7 @@ export function photoCaption(user: User) {
 Comment: \`${`${user.description?.slice(0, user.nftDescription ? 100 : 700) ?? ''}${user.nftDescription ? '...' : ''}`}\`
 
 Description: \`${user.nftDescription ?? ''}\`
-${user.nftImage ? `[Image](${linkToIPFSImage(user.nftImage)}) | ` : ''} ${user.nftJson ? `[JSON](${linkToIPFSJson(user.nftJson)})` : ''}
+${user.nftImage ? `[Image](${linkToIPFSImage(user.nftImage)})` : ''}
 
 Minted: ${user.minted ? '✅' : '❌'} ${user.nftUrl ? `[NFT](${user.nftUrl})` : ''}
 `

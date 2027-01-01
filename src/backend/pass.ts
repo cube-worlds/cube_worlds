@@ -66,16 +66,11 @@ export async function verifyPassOwnership(passAddress: string, ownerAddress: str
   return Address.parse(item.owner_address).toString({ bounceable: true }) === ownerAddress
 }
 
-// Gateways in fallback order — the first one that answers wins. Any single
-// one of them will 429 under real traffic, which is why nothing (browser or
-// server) may depend on one gateway alone.
-// Our own node goes first. A function, not a const: see the lazy-config note above.
+// Our own node only: it holds every on-chain file, and the public gateways
+// stopped serving non-browser clients. A function, not a const: see the
+// lazy-config note above.
 function ipfsGateways(): string[] {
-  return [
-    `${config.IPFS_GATEWAY_URL}/ipfs/`,
-    'https://ipfs.io/ipfs/',
-    'https://dweb.link/ipfs/',
-  ]
+  return [`${config.IPFS_GATEWAY_URL}/ipfs/`]
 }
 
 function createIpfsCache() {
