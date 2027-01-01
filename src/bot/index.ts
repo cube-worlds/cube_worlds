@@ -9,7 +9,6 @@ import {
   collectionFeature,
   helpFeature,
   lineFeature,
-  parametersFeature,
   queueFeature,
   removedCommandsFeature,
   startFeature,
@@ -73,7 +72,6 @@ export function createBot(token: string, options: Options) {
   protectedBot.use(startFeature)
   protectedBot.use(helpFeature)
   protectedBot.use(queueFeature)
-  protectedBot.use(parametersFeature)
   protectedBot.use(collectionFeature)
   protectedBot.use(statsFeature)
   protectedBot.use(whalesFeature)

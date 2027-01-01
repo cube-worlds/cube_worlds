@@ -27,6 +27,7 @@ proxy:
     - cubeworlds.club             # apex only (cnfts being dropped; www stays on legacy)
   app_port: 80                    # matches EXPOSE 80 / BOT_SERVER_PORT default
   ssl: true
+  response_timeout: 120           # a forge try takes up to 100 s; kamal-proxy's default is 30
   healthcheck:
     path: /                       # Fastify serves the landing index.html (200) at /.
                                   # NOTE (Phase C): the app calls mongoose.connect at boot and
@@ -65,8 +66,8 @@ env:
     - BOT_WEBHOOK_SECRET
     - MNEMONICS                   # TON collection-owner wallet seed — highest sensitivity
     - TONCENTER_API_KEY
-    - STABILITY_API_KEY
-    - OPENAI_API_KEY
+    - AI_GATEWAY_KEY              # gateway.nextgensoft.co client key (Claude)
+    - OPENROUTER_API_KEY          # FLUX image edits; keep a spend limit on it
     - TELEMETREE_API_KEY
     - TAPPADS_SECRET_URL
 

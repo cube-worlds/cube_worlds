@@ -1,9 +1,5 @@
 import type { Address } from '@ton/core'
 import type { DocumentType } from '@typegoose/typegoose'
-import type {
-  ClipGuidancePreset,
-  SDSampler,
-} from '#root/common/helpers/generation'
 import { getModelForClass, modelOptions, prop } from '@typegoose/typegoose'
 import { TimeStamps } from '@typegoose/typegoose/lib/defaultClasses'
 import {
@@ -119,31 +115,6 @@ export class User extends TimeStamps {
 
   @prop({ type: String })
   nftUrl?: string
-
-  // to spoof user provided description
-  @prop({ type: String })
-  customDescription?: string
-
-  @prop({ type: String })
-  positivePrompt?: string
-
-  @prop({ type: String })
-  negativePrompt?: string
-
-  @prop({ type: Number })
-  strength?: number
-
-  @prop({ type: Number })
-  scale?: number
-
-  @prop({ type: Number })
-  steps?: number
-
-  @prop({ type: String })
-  preset?: ClipGuidancePreset
-
-  @prop({ type: String })
-  sampler?: SDSampler
 }
 
 const UserModel = getModelForClass(User)

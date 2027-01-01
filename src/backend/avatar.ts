@@ -9,28 +9,19 @@ import { Buffer } from 'node:buffer'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import fastifyMultipart from '@fastify/multipart'
-import { Jimp, JimpMime } from 'jimp'
 import { saveImage } from '#root/common/helpers/files'
+import { normalizeToSquarePng } from '#root/common/helpers/images'
 import { findUserById } from '#root/common/models/User'
 import { logger } from '#root/logger'
 import { buildAvatarHandler } from './avatar-handler'
 import { defaultParseInitData, defaultValidateInitData } from './init-data'
 
-// Generation source images are normalized to a 640×640 PNG: square, and a
-// multiple-of-64 size that the Stability img2img endpoint accepts.
-const SOURCE_SIZE = 640
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 const MAX_PROFILE_PHOTOS = 5
 
 interface BotLike {
   api: Api
   token: string
-}
-
-async function normalizeToSquarePng(input: Uint8Array): Promise<Buffer> {
-  const image = await Jimp.read(Buffer.from(input))
-  image.cover({ w: SOURCE_SIZE, h: SOURCE_SIZE })
-  return image.getBuffer(JimpMime.png)
 }
 
 async function readImageDataUrl(filePath: string): Promise<string | null> {

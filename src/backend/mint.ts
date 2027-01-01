@@ -2,14 +2,12 @@ import type { Api } from 'grammy'
 import type { MintHandlerDependencies, MintUser } from './mint-handler'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { ChatGPTAPI } from 'chatgpt'
+import Anthropic from '@anthropic-ai/sdk'
 import { InputFile } from 'grammy'
 import { approveDeclineKeyboard } from '#root/bot/keyboards/queue-menu'
-import {
-  ClipGuidancePreset,
-  generate,
-  SDSampler,
-} from '#root/common/helpers/generation'
+import { sanitizeFilename, saveImage } from '#root/common/helpers/files'
+import { buildForge } from '#root/common/helpers/forge'
+import { normalizeToSquarePng } from '#root/common/helpers/images'
 import { BalanceChangeType } from '#root/common/models/Balance'
 import {
   addPoints,
@@ -66,6 +64,28 @@ function adminCaption(user: MintUser): string {
   ].join('\n')
 }
 
+let anthropic: Anthropic | undefined
+
+// No retries: 40 s here + 60 s for the image must fit the proxy's 120 s limit.
+function gateway(): Anthropic {
+  anthropic ??= new Anthropic({
+    baseURL: config.AI_GATEWAY_URL,
+    apiKey: config.AI_GATEWAY_KEY,
+    timeout: 40_000,
+    maxRetries: 0,
+  })
+  return anthropic
+}
+
+const forge = buildForge({
+  createMessage: params => gateway().messages.create(params),
+  fetch,
+  textModel: () => config.AI_TEXT_MODEL,
+  imageModel: () => config.AI_IMAGE_MODEL,
+  imageApiKey: () => config.OPENROUTER_API_KEY,
+  normalize: normalizeToSquarePng,
+})
+
 function createDefaultDependencies(api: Api): MintHandlerDependencies {
   const tryCost = () => BigInt(config.GENERATION_TRY_COST_VOTES)
   return {
@@ -81,38 +101,17 @@ function createDefaultDependencies(api: Api): MintHandlerDependencies {
     refundTry: async (userId) => {
       await addPoints(userId, tryCost(), BalanceChangeType.Generation)
     },
-    // Semi-auto pixel-art generation from the user's chosen avatar (Stability AI).
-    generateImage: async (user) => {
+    generateDraft: async (user) => {
       if (!user.avatar) throw new Error('No avatar to generate from')
-      return generate(
-        user.avatar,
-        0,
-        user.name ?? String(user.id),
-        '',
-        '',
-        0.35,
-        7,
-        30,
-        ClipGuidancePreset.NONE,
-        SDSampler.K_DPMPP_2S_ANCESTRAL,
-      )
-    },
-    // Auto description (ChatGPT) from the user's name + provided info.
-    generateDescription: async (user) => {
-      const api = new ChatGPTAPI({
-        apiKey: config.OPENAI_API_KEY,
-        completionParams: { max_tokens: 512 },
+      const name = user.name ?? String(user.id)
+      const { image, description } = await forge({
+        source: await fs.readFile(user.avatar),
+        name,
       })
-      const name = user.name ?? ''
-      const info = user.description ?? ''
-      const result = await api.sendMessage(
-        `Write an inspiring text about a person named "${name}" who has decided to start a journey.
-        You could also use additional information: "${info}", if it feels appropriate, and translate into English if not.
-        Result should NOT contains terms in original language and "embarking" word. TEXT MUST BE ONLY IN ENGLISH.
-        Remove any links. NOT use any quotation marks.
-        Response MUST BE up to 500 characters maximum`,
-      )
-      return result.text.slice(0, 700)
+      return {
+        image: saveImage(name, `${sanitizeFilename(name)}_0.png`, image),
+        description,
+      }
     },
     persistDraft: async (userId, image, description) => {
       const user = await findUserById(userId)

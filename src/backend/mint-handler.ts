@@ -33,9 +33,9 @@ export interface MintHandlerDependencies {
   debitTry: (userId: number) => Promise<bigint | null>
   // Refund a try whose generation failed after the debit landed.
   refundTry: (userId: number) => Promise<void>
-  // Semi-auto generation seams (heavy; injected by the composer).
-  generateImage: (user: MintUser) => Promise<string>
-  generateDescription: (user: MintUser) => Promise<string>
+  // Repaint the avatar and describe it (paid vendor calls; injected by the
+  // composer). `image` is the saved file's path.
+  generateDraft: (user: MintUser) => Promise<{ image: string, description: string }>
   // Persist the generated draft. Does NOT submit — the user decides that.
   persistDraft: (
     userId: number,
@@ -137,11 +137,9 @@ export function buildMintHandler(dependencies: MintHandlerDependencies) {
             }
           }
 
-          let image: string
-          let description: string
+          let draft: { image: string, description: string }
           try {
-            image = await dependencies.generateImage(user)
-            description = await dependencies.generateDescription(user)
+            draft = await dependencies.generateDraft(user)
           } catch (err) {
             // Generation failed after the debit landed — give the try back.
             dependencies.logError(
@@ -151,6 +149,7 @@ export function buildMintHandler(dependencies: MintHandlerDependencies) {
             return { error: 'Generation failed — your try was refunded' }
           }
 
+          const { image, description } = draft
           await dependencies.persistDraft(user.id, image, description)
           const imageDataUrl = await dependencies.readImageDataUrl(image)
 

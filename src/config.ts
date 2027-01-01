@@ -64,8 +64,13 @@ function createConfigFromEnvironment(environment: NodeJS.ProcessEnv) {
     IPFS_GATEWAY_URL: z.string().default('http://kubo:8080'),
     TONCENTER_API_KEY: z.string(),
     TESTNET: z.boolean().default(true),
-    STABILITY_API_KEY: z.string(),
-    OPENAI_API_KEY: z.string(),
+    // Claude writes the forge brief, through our gateway (Anthropic Messages API).
+    AI_GATEWAY_URL: z.string().url().default('https://gateway.nextgensoft.co'),
+    AI_GATEWAY_KEY: z.string(),
+    AI_TEXT_MODEL: z.string().default('claude-opus-5-6'),
+    // FLUX repaints the photo, called directly on OpenRouter.
+    OPENROUTER_API_KEY: z.string(),
+    AI_IMAGE_MODEL: z.string().default('black-forest-labs/flux.2-klein-4b'),
     TELEMETREE_API_KEY: z.string(),
     TELEMETREE_PROJECT_ID: z.string(),
     // Umami website id (public). Empty ⇒ no analytics events (dev, staging, tests).
