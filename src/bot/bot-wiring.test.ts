@@ -188,6 +188,23 @@ test('updates from a group chat get no reply and create no user', async () => {
   assert.equal(await findUserById(6161), null)
 })
 
+test('a pre_checkout_query carries no chat and still reaches the top-up handler', async () => {
+  const { bot, calls } = makeBot()
+
+  await bot.handleUpdate({
+    update_id: 30,
+    pre_checkout_query: {
+      id: 'pcq',
+      from: { id: 4242, is_bot: false, first_name: 'Tester' },
+      currency: 'XTR',
+      total_amount: 50,
+      invoice_payload: 'cube-topup:4242:50:500',
+    },
+  } as unknown as Update)
+
+  assert.ok(calls.some(c => c.method === 'answerPreCheckoutQuery'))
+})
+
 test.after(async () => {
   await mongoose.disconnect()
   await mongo.stop()

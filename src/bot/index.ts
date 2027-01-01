@@ -56,6 +56,8 @@ export function createBot(token: string, options: Options) {
   protectedBot.use(
     session({
       initial: () => ({}),
+      // pre_checkout_query has no chat; without a key i18n throws and the payment dies.
+      getSessionKey: ctx => (ctx.chatId ?? ctx.from?.id)?.toString(),
       storage: sessionStorage,
     }),
   )
