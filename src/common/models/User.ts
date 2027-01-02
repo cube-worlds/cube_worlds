@@ -32,7 +32,9 @@ export class UserPass {
   @prop({ type: String, required: true })
   name!: string
 
-  @prop({ type: String, required: true, default: '' })
+  // Not `required`: mongoose rejects '' for a required string, and toncenter
+  // has no image for some items — that made every later user.save() fail.
+  @prop({ type: String, default: '' })
   image!: string
 
   @prop({ type: Date, required: true })

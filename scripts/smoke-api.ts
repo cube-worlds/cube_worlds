@@ -20,6 +20,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { validate } from '@telegram-apps/init-data-node'
 import { Jimp, JimpMime } from 'jimp'
+import mongoose from 'mongoose'
 
 const PORT = 43219
 const BASE = `http://127.0.0.1:${PORT}`
@@ -338,6 +339,31 @@ async function run() {
       expect(response.status === 404, `HTTP ${response.status}`)
       const body = await response.json() as Record<string, unknown>
       expect(body.error === 'API route not found', `error=${body.error}`)
+    })
+
+    // A wallet fetches the manifest from its own origin; a 500 there breaks connect.
+    await step('GET /tonconnect-manifest.json is readable from a foreign origin', async () => {
+      const response = await fetch(`${BASE}/tonconnect-manifest.json`, { headers: { Origin: 'https://wallet.example' } })
+      expect(response.ok, `HTTP ${response.status}`)
+      expect(response.headers.get('access-control-allow-origin') === '*', `acao=${response.headers.get('access-control-allow-origin')}`)
+    })
+
+    // toncenter returns no image for some items, so /pass/select stores ''.
+    // Every later user.save() (name sync, set-wallet) must still validate.
+    await step('a pass without an image does not break saving the user', async () => {
+      const db = await mongoose.createConnection(mongo.uri).asPromise()
+      try {
+        await db.collection('users').updateOne(
+          { id: SMOKE_USER.id },
+          { $set: { pass: { index: 1, address: 'EQSmokePass', name: 'Pass #1', image: '', verifiedAt: new Date() } } },
+        )
+      } finally {
+        await db.close()
+      }
+      const renamed = signInitData(BOT_TOKEN, { ...SMOKE_USER, username: 'smoke_renamed' })
+      const body = await post<Record<string, unknown>>('/api/auth/login', { initData: renamed })
+      expect(body.error === undefined, `error=${body.error}`)
+      expect(body.holder === true, `holder=${body.holder}`)
     })
   } finally {
     await cleanup()
