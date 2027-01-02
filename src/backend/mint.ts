@@ -135,7 +135,7 @@ function createDefaultDependencies(api: Api): MintHandlerDependencies {
     notifyAdmins: async (user) => {
       if (!user.image) throw new Error('No draft image to send')
       const caption = adminCaption(user)
-      const reply_markup = approveDeclineKeyboard(user.id)
+      const reply_markup = approveDeclineKeyboard(user.id, user.description)
       for (const adminId of config.BOT_ADMINS) {
         const photo = user.image.startsWith('http')
           ? user.image

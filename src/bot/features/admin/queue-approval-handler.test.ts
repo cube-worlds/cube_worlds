@@ -226,3 +226,12 @@ test('decline refuses an already-minted user', async () => {
   assert.deepEqual(result, { ok: false, reason: 'already-minted' })
   assert.deepEqual(rec.reworkCalls, [], 'no Rework transition for minted user')
 })
+
+test('a verdict button only applies to the draft it was sent with, while in review', async () => {
+  const { draftTag, isDraftInReview } = await import('#root/bot/features/admin/queue-approval-handler')
+  const shown = draftTag('a red cube')
+  assert.equal(isDraftInReview({ state: 'Submited', nftDescription: 'a red cube' }, shown), true)
+  // declined → regenerated → resubmitted: the old button must not reach the new draft
+  assert.equal(isDraftInReview({ state: 'Submited', nftDescription: 'a blue cube' }, shown), false)
+  assert.equal(isDraftInReview({ state: 'Rework', nftDescription: 'a red cube' }, shown), false)
+})

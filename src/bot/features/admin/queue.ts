@@ -30,7 +30,7 @@ import {
 } from '#root/common/models/User'
 import { config } from '#root/config'
 import { logger } from '#root/logger'
-import { buildQueueApproval } from './queue-approval-handler'
+import { buildQueueApproval, isDraftInReview } from './queue-approval-handler'
 
 const composer = new Composer<Context>()
 
@@ -119,11 +119,14 @@ feature.callbackQuery(
   logHandle('keyboard-mint-action'),
   async (ctx: Context) => {
     try {
-      const { action, userId } = mintActionData.unpack(
+      const { action, userId, draft } = mintActionData.unpack(
         ctx.callbackQuery?.data ?? '',
       )
       const user = await findUserById(userId)
       if (!user) return ctx.reply(ctx.t('wrong'))
+      if (!isDraftInReview(user, draft)) {
+        return ctx.reply('🚫 That draft is no longer in review — see /queue')
+      }
       try {
         await ctx.editMessageReplyMarkup()
       } catch {
