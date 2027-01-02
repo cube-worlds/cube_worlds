@@ -1,5 +1,5 @@
-import type { Address } from '@ton/core'
 import type { DocumentType } from '@typegoose/typegoose'
+import { Address } from '@ton/core'
 import { getModelForClass, modelOptions, prop } from '@typegoose/typegoose'
 import { TimeStamps } from '@typegoose/typegoose/lib/defaultClasses'
 import {
@@ -216,7 +216,8 @@ export async function debitVotes(
 export async function findUserByWallet(
   wallet: string,
 ): Promise<UserDoc | null> {
-  return UserModel.findOne({ wallet }) as unknown as Promise<UserDoc | null>
+  // v1 stored whatever form the user typed (EQ… or UQ…).
+  return findUserByAddress(Address.parse(wallet))
 }
 
 export async function findUserByName(

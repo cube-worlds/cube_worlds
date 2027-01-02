@@ -6,6 +6,8 @@ import { createCallbackData } from 'callback-data'
 export const mintActionData = createCallbackData('mint-action', {
   action: String,
   userId: Number,
+  // Which draft the button was sent with — see draftTag().
+  draft: String,
 })
 
 export enum MintAction {

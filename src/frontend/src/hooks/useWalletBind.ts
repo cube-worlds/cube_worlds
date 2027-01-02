@@ -15,14 +15,21 @@ export function useWalletBind(
   onBoundRef.current = onBound
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
+  // True from CONNECT until the wallet answers, so a proofless connect is an
+  // error there but a restored session (never has a proof) is not.
+  const pending = useRef(false)
 
   useEffect(() => {
     const unsubscribe = tonConnectUI.onStatusChange((wallet) => {
       if (!wallet) return
+      const wasPending = pending.current
+      pending.current = false
       const tonProof = wallet.connectItems?.tonProof
-      if (!tonProof || !('proof' in tonProof)) return
       const { account } = wallet
-      if (!account.publicKey || !account.walletStateInit) return
+      if (!tonProof || !('proof' in tonProof) || !account.publicKey || !account.walletStateInit) {
+        if (wasPending) onErrorRef.current?.({ error: 'Wallet did not sign a proof' })
+        return
+      }
       void setWallet({
         address: account.address,
         publicKey: account.publicKey,
@@ -52,6 +59,7 @@ export function useWalletBind(
         state: 'ready',
         value: { tonProof: nonce.payload },
       })
+      pending.current = true
       await tonConnectUI.openModal()
     } catch {
       tonConnectUI.setConnectRequestParameters(null)

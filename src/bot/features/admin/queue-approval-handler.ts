@@ -1,3 +1,20 @@
+import { createHash } from 'node:crypto'
+
+// Buttons outlive the draft they were sent with (other admins' copies, old
+// /queue entries), and the image file is overwritten by every try. Each try
+// gets a fresh description, so its hash names the draft.
+export function draftTag(description?: string): string {
+  return createHash('sha1').update(description ?? '').digest('hex').slice(0, 8)
+}
+
+// A verdict only applies to the draft the admin was shown, while it is in review.
+export function isDraftInReview(
+  user: { state: string, nftDescription?: string },
+  tag: string,
+): boolean {
+  return user.state === 'Submited' && draftTag(user.nftDescription) === tag
+}
+
 // Read snapshot of the fields the approve/decline transitions need. Decoupled
 // from the Mongoose doc so the transition logic is pure + unit-testable.
 export interface ApprovalUser {

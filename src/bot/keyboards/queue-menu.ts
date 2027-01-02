@@ -3,6 +3,7 @@ import type { User, UserDoc } from '#root/common/models/User'
 import { Menu } from '@grammyjs/menu'
 import { InputFile } from 'grammy'
 import { MintAction, mintActionData } from '#root/bot/callback-data/mint-action'
+import { draftTag } from '#root/bot/features/admin/queue-approval-handler'
 import { linkToIPFSImage } from '#root/common/helpers/ipfs'
 import { findQueue } from '#root/common/models/User'
 
@@ -20,7 +21,8 @@ Minted: ${user.minted ? '✅' : '❌'} ${user.nftUrl ? `[NFT](${user.nftUrl})` :
 
 // Admin-facing keyboard: exactly two actions, Approve / Decline. Shared by the
 // /queue browser and the push notification sent on user submit.
-export function approveDeclineKeyboard(userId: number) {
+export function approveDeclineKeyboard(userId: number, description?: string) {
+  const draft = draftTag(description)
   return {
     inline_keyboard: [
       [
@@ -29,6 +31,7 @@ export function approveDeclineKeyboard(userId: number) {
           callback_data: mintActionData.pack({
             action: MintAction.Approve,
             userId,
+            draft,
           }),
         },
         {
@@ -36,6 +39,7 @@ export function approveDeclineKeyboard(userId: number) {
           callback_data: mintActionData.pack({
             action: MintAction.Decline,
             userId,
+            draft,
           }),
         },
       ],
@@ -47,7 +51,7 @@ export function approveDeclineKeyboard(userId: number) {
 // Approve/Decline keyboard. The image was produced in the webview (user.image).
 export async function sendQueueEntry(context: Context, user: UserDoc) {
   const caption = photoCaption(user)
-  const reply_markup = approveDeclineKeyboard(user.id)
+  const reply_markup = approveDeclineKeyboard(user.id, user.nftDescription)
   if (user.image) {
     const photo = user.image.startsWith('http')
       ? user.image
