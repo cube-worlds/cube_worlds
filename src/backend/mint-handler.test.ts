@@ -17,8 +17,7 @@ interface PersistCall {
 interface MintTestContext {
   app: ReturnType<typeof fastify>
   persistCalls: PersistCall[]
-  generateImageCalls: MintUser[]
-  generateDescriptionCalls: MintUser[]
+  generateCalls: MintUser[]
   debitCalls: number[]
   refundCalls: number[]
   submitCalls: number[]
@@ -43,8 +42,7 @@ async function createContext(
   overrides: Partial<MintHandlerDependencies> = {},
 ): Promise<MintTestContext> {
   const persistCalls: PersistCall[] = []
-  const generateImageCalls: MintUser[] = []
-  const generateDescriptionCalls: MintUser[] = []
+  const generateCalls: MintUser[] = []
   const debitCalls: number[] = []
   const refundCalls: number[] = []
   const submitCalls: number[] = []
@@ -63,13 +61,9 @@ async function createContext(
     refundTry: async (userId) => {
       refundCalls.push(userId)
     },
-    generateImage: async (u) => {
-      generateImageCalls.push(u)
-      return '/data/alice/alice_0.png'
-    },
-    generateDescription: async (u) => {
-      generateDescriptionCalls.push(u)
-      return 'An inspiring journey begins.'
+    generateDraft: async (u) => {
+      generateCalls.push(u)
+      return { image: '/data/alice/alice_0.png', description: 'An inspiring journey begins.' }
     },
     persistDraft: async (userId, image, description) => {
       persistCalls.push({ userId, image, description })
@@ -90,8 +84,7 @@ async function createContext(
   return {
     app,
     persistCalls,
-    generateImageCalls,
-    generateDescriptionCalls,
+    generateCalls,
     debitCalls,
     refundCalls,
     submitCalls,
@@ -159,8 +152,7 @@ test('POST /generate debits one try, generates, persists, and returns the new ba
   assert.equal(body.image, 'data:image/png;base64,/data/alice/alice_0.png')
   assert.equal(body.description, 'An inspiring journey begins.')
   assert.equal(body.yourVotes, '400', 'balance after the paid try')
-  assert.equal(ctx.generateImageCalls.length, 1)
-  assert.equal(ctx.generateDescriptionCalls.length, 1)
+  assert.equal(ctx.generateCalls.length, 1)
   assert.deepEqual(ctx.persistCalls, [
     {
       userId: 1001,
@@ -184,14 +176,14 @@ test('POST /generate rejects when the balance does not cover a try', async (t) =
   const body = res.json()
   assert.equal(body.error, 'Not enough $CUBE')
   assert.equal(body.tryCost, '100')
-  assert.equal(ctx.generateImageCalls.length, 0, 'no generation without funds')
+  assert.equal(ctx.generateCalls.length, 0, 'no generation without funds')
   assert.equal(ctx.persistCalls.length, 0)
 })
 
 test('POST /generate refunds the try when generation fails', async (t) => {
   const ctx = await createContext(baseUser({ votes: 500n }), {
-    generateImage: async () => {
-      throw new Error('stability down')
+    generateDraft: async () => {
+      throw new Error('forge down')
     },
   })
   t.after(() => ctx.app.close())
@@ -202,10 +194,69 @@ test('POST /generate refunds the try when generation fails', async (t) => {
     payload: { initData: 'signed' },
   })
 
-  assert.match(res.json().error, /refunded/i)
+  assert.equal(res.json().error, 'Generation failed — your try was refunded')
   assert.deepEqual(ctx.debitCalls, [1001], 'debit happened')
   assert.deepEqual(ctx.refundCalls, [1001], 'refund compensates the debit')
   assert.equal(ctx.persistCalls.length, 0, 'nothing persisted on failure')
+})
+
+test('POST /generate refunds the try when the draft cannot be saved', async (t) => {
+  const ctx = await createContext(baseUser({ votes: 500n }), {
+    persistDraft: async () => {
+      throw new Error('mongo down')
+    },
+  })
+  t.after(() => ctx.app.close())
+
+  const res = await ctx.app.inject({
+    method: 'POST',
+    url: '/api/mint/generate',
+    payload: { initData: 'signed' },
+  })
+
+  assert.equal(res.json().error, 'Generation failed — your try was refunded')
+  assert.deepEqual(ctx.refundCalls, [1001])
+})
+
+test('a running generation blocks a submit and a second paid try, then releases', async (t) => {
+  let finish!: () => void
+  const running = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  let started!: () => void
+  const generating = new Promise<void>((resolve) => {
+    started = resolve
+  })
+  const ctx = await createContext(
+    baseUser({ image: '/data/alice/old.png', description: 'old draft' }),
+    {
+      generateDraft: async () => {
+        started()
+        await running
+        return { image: '/data/alice/alice_0.png', description: 'new draft' }
+      },
+    },
+  )
+  t.after(() => ctx.app.close())
+  const post = async (action: string) => {
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/mint/${action}`,
+      payload: { initData: 'signed' },
+    })
+    return res.json()
+  }
+
+  const first = post('generate')
+  await generating
+  assert.match((await post('submit')).error, /still running/)
+  assert.match((await post('generate')).error, /still running/)
+  assert.deepEqual(ctx.submitCalls, [], 'the old draft never reached review')
+  assert.deepEqual(ctx.debitCalls, [1001], 'only the first try was paid')
+
+  finish()
+  assert.equal((await first).description, 'new draft')
+  assert.equal((await post('submit')).ok, true, 'released afterwards')
 })
 
 test('POST /generate refuses for an already-minted user without debiting', async (t) => {

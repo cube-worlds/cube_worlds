@@ -2,8 +2,8 @@
 /**
  * Live API smoke test — boots the REAL app (STAGING mode) against a throwaway
  * MongoDB and drives the v3 flow over HTTP: login (name sync), avatar upload
- * (multipart + jimp normalize), daily claim, paid generation (debit → the fake
- * Stability key fails → refund), submit guards, top-up invoice, public config.
+ * (multipart + jimp normalize), daily claim, paid generation (debit → the
+ * unreachable gateway fails → refund), submit guards, top-up invoice, public config.
  *
  * All secrets are overridden with fakes, so no external paid API can ever be
  * hit and no real bot/webhook is touched (STAGING=true skips Telegram).
@@ -138,8 +138,10 @@ function spawnApp(mongoUri: string): ChildProcess {
         COLLECTION_OWNER: 'EQSmokeOwner',
         MNEMONICS: 'smoke test mnemonics never used in staging mode',
         TONCENTER_API_KEY: 'smoke',
-        STABILITY_API_KEY: 'smoke-invalid-key',
-        OPENAI_API_KEY: 'smoke-invalid-key',
+        // Unreachable: the gateway call fails first, so OpenRouter is never contacted.
+        AI_GATEWAY_URL: 'http://127.0.0.1:1',
+        AI_GATEWAY_KEY: 'smoke-invalid-key',
+        OPENROUTER_API_KEY: 'smoke-invalid-key',
         TELEMETREE_API_KEY: 'smoke',
         TELEMETREE_PROJECT_ID: 'smoke',
       },
@@ -227,7 +229,7 @@ async function run() {
       const body = await post<Record<string, unknown>>('/api/auth/login', { initData })
       expect(body.error === undefined, `error=${body.error}`)
       expect(body.id === SMOKE_USER.id, `id=${body.id}`)
-      expect(body.balance === '0', `balance=${body.balance}`)
+      expect(body.balance === '1000', `balance=${body.balance}`)
       expect(body.minted === false, `minted=${body.minted}`)
     })
 
@@ -273,16 +275,13 @@ async function run() {
       expect(Number(body.rawClaimAmount) > 0, `rawClaimAmount=${body.rawClaimAmount}`)
       expect(Number(body.streakDays) === 1, `streakDays=${body.streakDays}`)
       balanceAfterClaim = BigInt(body.balance as string)
-      expect(balanceAfterClaim === BigInt(body.claimedAmount as number), 'balance != claimedAmount')
+      expect(balanceAfterClaim === 1000n + BigInt(body.claimedAmount as number), 'balance != starting grant + claimedAmount')
     })
 
-    await step('POST /api/mint/generate debits, fails on the fake Stability key, and refunds', async () => {
+    await step('POST /api/mint/generate debits, fails on the unreachable gateway, and refunds', async () => {
       const body = await post<Record<string, unknown>>('/api/mint/generate', { initData })
-      if (balanceAfterClaim >= tryCost) {
-        expect(/refunded/i.test(String(body.error)), `error=${body.error}`)
-      } else {
-        expect(/not enough/i.test(String(body.error)), `error=${body.error}`)
-      }
+      expect(balanceAfterClaim >= tryCost, `the starting grant must afford a try: ${balanceAfterClaim} < ${tryCost}`)
+      expect(/refunded/i.test(String(body.error)), `error=${body.error}`)
       const login = await post<Record<string, unknown>>('/api/auth/login', { initData })
       expect(BigInt(login.balance as string) === balanceAfterClaim, `balance drifted: ${login.balance} != ${balanceAfterClaim} (debit without refund!)`)
     })

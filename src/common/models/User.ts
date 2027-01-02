@@ -1,18 +1,14 @@
 import type { Address } from '@ton/core'
 import type { DocumentType } from '@typegoose/typegoose'
-import type {
-  ClipGuidancePreset,
-  SDSampler,
-} from '#root/common/helpers/generation'
 import { getModelForClass, modelOptions, prop } from '@typegoose/typegoose'
 import { TimeStamps } from '@typegoose/typegoose/lib/defaultClasses'
 import {
   addChangeBalanceRecord,
   BalanceChangeType,
   countAllBalanceRecords,
-  countUserBalanceRecords,
   getAggregatedBalance,
 } from '#root/common/models/Balance'
+import { config } from '#root/config'
 import { logger } from '#root/logger'
 
 export enum UserState {
@@ -119,31 +115,6 @@ export class User extends TimeStamps {
 
   @prop({ type: String })
   nftUrl?: string
-
-  // to spoof user provided description
-  @prop({ type: String })
-  customDescription?: string
-
-  @prop({ type: String })
-  positivePrompt?: string
-
-  @prop({ type: String })
-  negativePrompt?: string
-
-  @prop({ type: Number })
-  strength?: number
-
-  @prop({ type: Number })
-  scale?: number
-
-  @prop({ type: Number })
-  steps?: number
-
-  @prop({ type: String })
-  preset?: ClipGuidancePreset
-
-  @prop({ type: String })
-  sampler?: SDSampler
 }
 
 const UserModel = getModelForClass(User)
@@ -164,19 +135,31 @@ export async function ensureLegacyStateMigration(): Promise<number> {
   return res.modifiedCount
 }
 
+// New accounts get STARTING_VOTES in the same atomic upsert that creates them,
+// so concurrent first contacts (webview login + bot /start) grant it once.
 export async function findOrCreateUser(id: number): Promise<UserDoc | null> {
-  const isEmptyRecords = (await countUserBalanceRecords(id)) === 0
-  if (isEmptyRecords) {
-    await addChangeBalanceRecord(id, BigInt(0), BalanceChangeType.Initial)
+  const grant = BigInt(config.STARTING_VOTES)
+  const upsert = () =>
+    UserModel.findOneAndUpdate(
+      { id },
+      { $setOnInsert: { votes: grant } },
+      { upsert: true, new: true, includeResultMetadata: true },
+    )
+  const result = await upsert().catch((error: { code?: number }) => {
+    // Lost the race to insert: the winner's document is there now.
+    if (error.code === 11000) return upsert()
+    throw error
+  })
+  if (result.lastErrorObject?.upserted) {
+    try {
+      await addChangeBalanceRecord(id, grant, BalanceChangeType.Initial)
+    } catch (recordError) {
+      // No ledger row, no account: the next request starts clean.
+      await UserModel.deleteOne({ id })
+      throw recordError
+    }
   }
-  return UserModel.findOneAndUpdate(
-    { id },
-    {},
-    {
-      upsert: true,
-      new: true,
-    },
-  ) as unknown as Promise<UserDoc | null>
+  return result.value as unknown as UserDoc | null
 }
 
 export async function findUserByAddress(
@@ -254,10 +237,11 @@ export async function countMinted(): Promise<number> {
 }
 
 // Atomic CAS into the minting guard — only the first caller wins, so a
-// double-approve mints exactly once. Returns true if this call claimed it.
+// double-approve mints exactly once, and only a draft still in review qualifies.
+// Returns true if this call claimed it.
 export async function claimUserForMint(userId: number): Promise<boolean> {
   const claimed = await UserModel.findOneAndUpdate(
-    { id: userId, minted: false, mintingInProgress: { $ne: true } },
+    { id: userId, minted: false, state: UserState.Submited, mintingInProgress: { $ne: true } },
     { $set: { mintingInProgress: true } },
     { new: true },
   )

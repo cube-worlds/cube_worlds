@@ -120,7 +120,7 @@ export function MintFlow({ username, onBalance, onRefreshLogin, onNeedWallet, on
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: 24, textAlign: 'center' }}>
         <div className="px-step" style={{ letterSpacing: 2 }}>PASS MINTED</div>
         {status.image && (
-          <img src={status.image} alt="your pass" style={{ width: 180, height: 180, imageRendering: 'pixelated', border: '4px solid var(--cw-gold)', boxShadow: '0 0 0 4px var(--cw-gold-deep)' }} />
+          <img src={status.image} alt="your pass" style={{ width: 180, height: 180, border: '4px solid var(--cw-gold)', boxShadow: '0 0 0 4px var(--cw-gold-deep)' }} />
         )}
         <div className="px-title" style={{ fontSize: 14, lineHeight: 1.7 }}>
           WELCOME,
@@ -250,7 +250,6 @@ function Stage({ image, framed }: { image: string | null, framed: boolean }) {
               style={{
                 width: 240,
                 height: 240,
-                imageRendering: framed ? 'pixelated' : 'auto',
                 border: `3px solid ${framed ? 'var(--cw-gold-dark)' : 'var(--cw-border)'}`,
                 display: 'block',
               }}
@@ -292,7 +291,6 @@ function UnderReview({ image }: { image: string | null }) {
             width: 240,
             height: 240,
             margin: '0 auto',
-            imageRendering: 'pixelated',
             border: '3px solid var(--cw-gold-dark)',
           }}
         />
@@ -361,7 +359,7 @@ function AvatarPicker({ onDone, canCancel, onCancel }: AvatarPickerProps) {
       <div style={{ textAlign: 'center' }}>
         <div className="px-title" style={{ fontSize: 13 }}>CHOOSE YOUR FACE</div>
         <div className="px-body" style={{ marginTop: 8 }}>
-          It becomes the soul of your pixel pass
+          It becomes the soul of your blocky 3D pass
         </div>
       </div>
 

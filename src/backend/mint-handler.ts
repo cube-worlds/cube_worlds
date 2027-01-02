@@ -33,9 +33,9 @@ export interface MintHandlerDependencies {
   debitTry: (userId: number) => Promise<bigint | null>
   // Refund a try whose generation failed after the debit landed.
   refundTry: (userId: number) => Promise<void>
-  // Semi-auto generation seams (heavy; injected by the composer).
-  generateImage: (user: MintUser) => Promise<string>
-  generateDescription: (user: MintUser) => Promise<string>
+  // Repaint the avatar and describe it (paid vendor calls; injected by the
+  // composer). `image` is the saved file's path.
+  generateDraft: (user: MintUser) => Promise<{ image: string, description: string }>
   // Persist the generated draft. Does NOT submit — the user decides that.
   persistDraft: (
     userId: number,
@@ -87,6 +87,28 @@ export function buildMintHandler(dependencies: MintHandlerDependencies) {
     return { user }
   }
 
+  // One forge request per user at a time (single process, like claimLocks). A
+  // try runs for up to 100 s: without this, a submit could slip in meanwhile and
+  // the finished try would swap the image under the admin's Approve button.
+  const busy = new Set<number>()
+
+  async function exclusive(
+    request: { validationError?: unknown, body: Body },
+    run: (user: MintUser) => Promise<object>,
+  ): Promise<object> {
+    const resolved = resolveUserId(request)
+    if ('error' in resolved) return resolved
+    const { userId } = resolved
+    if (busy.has(userId)) return { error: 'Your last request is still running — wait a moment' }
+    busy.add(userId)
+    try {
+      const loaded = await loadUser(request)
+      return 'error' in loaded ? loaded : await run(loaded.user)
+    } finally {
+      busy.delete(userId)
+    }
+  }
+
   return async function mintHandler(fastify: FastifyInstance) {
     fastify.post<{ Body: Body }>(
       '/quote',
@@ -116,10 +138,7 @@ export function buildMintHandler(dependencies: MintHandlerDependencies) {
       { schema: initDataBodySchema, attachValidation: true },
       async (request) => {
         try {
-          const loaded = await loadUser(request)
-          if ('error' in loaded) return loaded
-          const { user } = loaded
-
+          return await exclusive(request, async (user) => {
           if (user.minted) return { error: 'Already minted' }
           if (user.state === UserState.Submited) {
             return { error: 'Draft is under review' }
@@ -137,11 +156,10 @@ export function buildMintHandler(dependencies: MintHandlerDependencies) {
             }
           }
 
-          let image: string
-          let description: string
+          let draft: { image: string, description: string }
           try {
-            image = await dependencies.generateImage(user)
-            description = await dependencies.generateDescription(user)
+            draft = await dependencies.generateDraft(user)
+            await dependencies.persistDraft(user.id, draft.image, draft.description)
           } catch (err) {
             // Generation failed after the debit landed — give the try back.
             dependencies.logError(
@@ -151,7 +169,7 @@ export function buildMintHandler(dependencies: MintHandlerDependencies) {
             return { error: 'Generation failed — your try was refunded' }
           }
 
-          await dependencies.persistDraft(user.id, image, description)
+          const { image, description } = draft
           const imageDataUrl = await dependencies.readImageDataUrl(image)
 
           return {
@@ -159,6 +177,7 @@ export function buildMintHandler(dependencies: MintHandlerDependencies) {
             description,
             yourVotes: balanceAfterDebit.toString(),
           }
+          })
         } catch (err) {
           return safeErrorResponse(err, dependencies.logError)
         }
@@ -170,10 +189,7 @@ export function buildMintHandler(dependencies: MintHandlerDependencies) {
       { schema: initDataBodySchema, attachValidation: true },
       async (request) => {
         try {
-          const loaded = await loadUser(request)
-          if ('error' in loaded) return loaded
-          const { user } = loaded
-
+          return await exclusive(request, async (user) => {
           if (user.minted) return { error: 'Already minted' }
           if (user.state === UserState.Submited) {
             return { error: 'Already submitted' }
@@ -195,6 +211,7 @@ export function buildMintHandler(dependencies: MintHandlerDependencies) {
           }
 
           return { ok: true, state: UserState.Submited }
+          })
         } catch (err) {
           return safeErrorResponse(err, dependencies.logError)
         }

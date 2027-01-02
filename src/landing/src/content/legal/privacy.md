@@ -36,7 +36,8 @@ We use the data described above solely to:
 We do **not** sell, rent, or trade your personal data to third parties. We share data only as needed to operate the game:
 
 - **Telegram** — Stars payments are processed entirely by Telegram; we receive only the payment confirmation.
-- **Stability AI / OpenAI** — your selected source image and display name are sent to generate the pixel art and its description. No other personal identifiers are included in these requests.
+- **Anthropic (Claude)** — through our own gateway, receives your selected source image and display name to write the description of your pass.
+- **OpenRouter**, and the provider that serves the FLUX image model through it — receives your selected source image and a short description of it to generate the blocky 3D artwork. No other personal identifiers are included in these requests.
 - **IPFS** — approved pass images and metadata are pinned on our own IPFS node as part of NFT minting; anything minted on-chain is public by nature.
 
 ## Data retention

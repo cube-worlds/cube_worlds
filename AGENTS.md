@@ -3,7 +3,7 @@
 ## Project Summary
 
 Cube Worlds is a Telegram Mini App on the TON blockchain. **v3 is mint-pass-first**:
-users forge a pixel-art NFT pass from their own avatar — every generation try costs
+users forge a blocky 3D NFT pass from their own avatar — every generation try costs
 **$CUBE** (a DB-only soft currency), the user submits the draft they like, an admin
 approves or declines it, and approved passes are minted on-chain to the bound wallet
 (collection: getgems.io/cubeworlds). The game behind the pass ("World I") is
@@ -46,7 +46,7 @@ src/bot/
     unhandled.ts          — Final fallback
     admin/
       queue.ts            — /queue browser + Approve/Decline callback  (split: queue-approval-handler.ts)
-      collection.ts, parameters.ts, transaction.ts, user.ts — Admin utilities
+      collection.ts, transaction.ts, user.ts — Admin utilities
   keyboards/queue-menu.ts — /queue menu + the shared Approve/Decline keyboard
   filters/is-admin.ts     — Auth filter for admin-only commands (reads config — composer only)
 src/backend/              — Fastify route handlers, all DI-split (see Key Patterns)
@@ -59,7 +59,7 @@ src/backend/              — Fastify route handlers, all DI-split (see Key Patt
   balances-handler.ts, leaderboard-handler.ts, nft-handler.ts, public-metrics*.ts
 src/common/
   models/                 — Typegoose: User, Balance (ledger), StarsPurchase, Claim, CNFT, Transaction, Vote
-  helpers/                — generation (Stability), ipfs, files (path-safe), ton, telegram, …
+  helpers/                — forge (Claude + FLUX), ipfs, files (path-safe), ton, telegram, …
   i18n.ts                 — Fluent i18n middleware (locales/en.ftl + ru.ftl)
 src/frontend/             — React 19 + Vite app (separate package.json — keep deps isolated), served at /game
   src/App.tsx             — splash → FORGE/EARN tabs → 💎 PASS tab once minted
@@ -143,7 +143,7 @@ NODE_ENV=test node --import tsx --test src/backend/mint-handler.test.ts
   for any user-data path; they sanitize names and check the `./data/` boundary.
 - **Upload boundary** — JPEG/PNG allowlist, 8 MB multipart limit, jimp re-encode to PNG.
   `@fastify/multipart` is registered only inside the avatar plugin scope.
-- **Secrets** — BOT_TOKEN, MNEMONICS, Stability/OpenAI keys come from `.env`.
+- **Secrets** — BOT_TOKEN, MNEMONICS, gateway/OpenRouter keys come from `.env`.
   Never log them. Never hardcode cryptographic keys client-side.
 - **Idempotency** — the mint approve path (CAS claim), Stars credits (unique chargeId),
   and the referral reward (fires once per mint) are exactly-once by construction.

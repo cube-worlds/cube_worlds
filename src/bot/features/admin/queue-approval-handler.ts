@@ -57,7 +57,7 @@ export function buildQueueApproval(deps: QueueApprovalDependencies) {
     // CAS-claim the mint. A second concurrent/repeat approve loses here, so the
     // expensive pin + on-chain mint runs exactly once.
     const claimed = await deps.claimForMint(user.id)
-    if (!claimed) return { ok: false, reason: 'already-claimed' }
+    if (!claimed) return { ok: false, reason: 'already-claimed-or-not-in-review' }
 
     let imageHash: string
     let jsonHash: string

@@ -17,7 +17,7 @@ export function Fork({ username, tryCost, onForge, onHavePass }: ForkProps) {
 
       <ForkCard
         title="FORGE A NEW PASS"
-        body={`Pixel-art from your avatar. ${tryCost ?? '…'} $CUBE per try. Minted after review.`}
+        body={`A blocky 3D cube from your avatar. ${tryCost ?? '…'} $CUBE per try. Minted after review.`}
         accent="var(--cw-gold)"
         onClick={onForge}
       />

@@ -12,7 +12,7 @@ Help contributors and automation tools work effectively in this repo by providin
 
 ## What the product is (v3)
 Mint-pass-first: the user picks a Telegram profile photo or uploads an image, pays $CUBE per
-generation try (Stability pixel-art img2img + ChatGPT description, refund on failure), submits
+generation try (Claude writes the brief, FLUX repaints it blocky 3D, refund on failure), submits
 the draft they like, an admin gets a push with ✅ Approve / ❌ Decline, and approved passes are
 minted on TON to the bound wallet. The game ("World I") is coming soon behind the pass. v2's
 ARPG systems were deleted in the v3 reset (git history has them); production ran v1 until cutover.

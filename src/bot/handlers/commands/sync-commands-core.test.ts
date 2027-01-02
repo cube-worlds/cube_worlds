@@ -60,8 +60,7 @@ test('buildAdminChatCommands returns the trimmed admin set with inline English d
   const out = buildAdminChatCommands()
   assert.deepEqual(
     out.map(c => c.command),
-    ['stats', 'queue', 'line', 'transaction', 'collection', 'user',
-      'positive', 'negative', 'strength', 'scale', 'steps', 'preset', 'sampler'],
+    ['stats', 'queue', 'line', 'transaction', 'collection', 'user'],
   )
   out.forEach(c => assert.ok(c.description.length > 0))
 })
@@ -140,7 +139,7 @@ test('syncBotCommands pushes one per-admin command list with user + admin comman
     assert.ok(names.includes('help'))
     assert.ok(names.includes('whales'))
     assert.ok(names.includes('queue'))
-    assert.ok(names.includes('sampler'))
+    assert.ok(names.includes('user'))
     assert.ok(!names.includes('mint'))
     assert.ok(!names.includes('dice'))
     assert.ok(!names.includes('language'))

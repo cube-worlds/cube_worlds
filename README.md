@@ -10,17 +10,17 @@
 
 <a target="_blank" href="https://dorahacks.io/buidl/10796"><img src="https://cdn.dorahacks.io/images/buidl-embed/light-simple.png" height="33" width="84" alt="DoraHacks BUIDL"/></a>
 
-A Telegram Mini App on the TON blockchain. **v3 is mint-pass-first**: turn your avatar into a pixel-art NFT pass — each generation try costs **$CUBE** (a DB-only soft currency), you submit the draft you love, a human approves or declines it, and approved passes are minted on-chain to your wallet. The game behind the pass ("World I") opens to holders first.
+A Telegram Mini App on the TON blockchain. **v3 is mint-pass-first**: turn your avatar into a blocky 3D NFT pass — each generation try costs **$CUBE** (a DB-only soft currency), you submit the draft you love, a human approves or declines it, and approved passes are minted on-chain to your wallet. The game behind the pass ("World I") opens to holders first.
 
 ---
 
 ## ✨ Highlights
 
-- 🎨 **The forge** — Telegram profile photo or upload → Stability AI pixel-art img2img + ChatGPT description → pay-per-try with $CUBE (auto-refund if generation fails) → human-curated Approve/Decline → NFT minted to the bound wallet ([getgems.io/cubeworlds](https://getgems.io/cubeworlds)).
+- 🎨 **The forge** — Telegram profile photo or upload → Claude writes the repaint brief and description, FLUX.2 repaints it as a blocky 3D cube → pay-per-try with $CUBE (auto-refund if generation fails) → human-curated Approve/Decline → NFT minted to the bound wallet ([getgems.io/cubeworlds](https://getgems.io/cubeworlds)).
 - 🪙 **DB-only $CUBE** — `User.votes` + the append-only `Balance` ledger are canonical; no on-chain jetton. Faucets: daily claim streak, referrals (rewarded when the invitee's pass is minted), TON donations from the bound wallet, Telegram Stars top-up. Sink: generation tries.
 - 🔐 **Cryptographic wallet binding** — TON Connect `ton_proof` (Ed25519 over a stateless HMAC nonce); donations are credited by an on-chain watcher matched to the bound wallet.
 - 📱 **React Mini App** — Vite + React 19 + TonConnect, pixel design system (Press Start 2P / VT323, dark purple + gold), served under `/game`; a static landing owns the root.
-- 🧪 **Tested + smoke-tested** — 511 tests on the Node.js built-in runner, plus `npm run smoke:api`: boots the real app with fake secrets against a throwaway Mongo and drives the API end-to-end.
+- 🧪 **Tested + smoke-tested** — 545 tests on the Node.js built-in runner, plus `npm run smoke:api`: boots the real app with fake secrets against a throwaway Mongo and drives the API end-to-end.
 
 ## 🏗️ Architecture
 
@@ -54,7 +54,7 @@ See **[ARCHITECTURE.md](ARCHITECTURE.md)** for the full system overview and runt
 | Database   | MongoDB via [Typegoose](https://typegoose.github.io/typegoose/) (Mongoose decorators)    |
 | Blockchain | [@ton/ton](https://docs.ton.org/) — donation watcher, wallet binding (ton_proof), NFT minting |
 | Payments   | Telegram Stars (XTR) top-up, idempotent on `telegram_payment_charge_id`                  |
-| AI         | [Stability AI](https://stability.ai/) (pixel-art img2img) + OpenAI (pass descriptions)   |
+| AI         | Claude (repaint brief, pass descriptions) + FLUX.2 klein via [OpenRouter](https://openrouter.ai/) |
 | Images     | [jimp](https://github.com/jimp-dev/jimp) (pure-JS normalize to 640×640 PNG), own [kubo](https://github.com/ipfs/kubo) IPFS node |
 | Quality    | @antfu/eslint-config, Prettier, tsc strict, Husky, Node test runner                      |
 
@@ -85,7 +85,7 @@ The Telegram Mini App URL must point at **`/game`** — the landing owns the roo
 | `npm run build:all`           | Backend (`tsc`) + landing + frontend (`vite build`).                 |
 | `npm run lint`                | Lint with @antfu/eslint-config.                                      |
 | `npm run typecheck`           | `tsc --noEmit` strict.                                               |
-| `npm run test:backend`        | 511 tests (Node built-in test runner).                               |
+| `npm run test:backend`        | 545 tests (Node built-in test runner).                               |
 | `npm run test:coverage`       | Coverage via Node's `--experimental-test-coverage`.                  |
 | `npm run smoke:api`           | Boots the real app (STAGING, fake secrets, throwaway Mongo) and drives the API end-to-end. `SMOKE_MONGO_URI` overrides the memory server. |
 | `CHECK_MONGO_URI=… npx tsx scripts/check-prod-users.ts` | Read-only pre-cutover check of a v1 production database against the v3 models. |
@@ -107,14 +107,14 @@ src/
   bot/
     index.ts            # middleware chain (ORDER MATTERS) + feature registration
     features/           # start, help, topup (Stars), stats, whales, line,
-                        #   admin/{queue,collection,parameters,transaction,user}
+                        #   admin/{queue,collection,transaction,user}
     keyboards/          # /queue browser + shared Approve/Decline keyboard
   backend/              # Fastify handlers (DI-split): auth, avatar, mint,
                         #   claim, topup-invoice, balances, leaderboard, nft,
                         #   wallet-nonce, set-wallet (ton_proof), public metrics
   common/
     models/             # Typegoose: User, Balance, StarsPurchase, Claim, CNFT, …
-    helpers/            # generation (Stability), ipfs, files (path-safe), ton, …
+    helpers/            # forge (Claude + FLUX), ipfs, files (path-safe), ton, …
   frontend/             # React 19 + Vite (separate package.json), served at /game
   landing/              # static multi-page landing (generated by scripts/build-landing.ts)
 locales/                # Fluent (.ftl) — en + ru

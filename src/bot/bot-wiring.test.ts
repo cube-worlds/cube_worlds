@@ -33,8 +33,8 @@ process.env.COLLECTION_ADDRESS = 'EQWiringCollection'
 process.env.COLLECTION_OWNER = 'EQWiringOwner'
 process.env.MNEMONICS = 'wiring test mnemonics never used'
 process.env.TONCENTER_API_KEY = 'wiring'
-process.env.STABILITY_API_KEY = 'wiring-invalid-key'
-process.env.OPENAI_API_KEY = 'wiring-invalid-key'
+process.env.AI_GATEWAY_KEY = 'wiring-invalid-key'
+process.env.OPENROUTER_API_KEY = 'wiring-invalid-key'
 process.env.TELEMETREE_API_KEY = 'wiring'
 process.env.TELEMETREE_PROJECT_ID = 'wiring'
 
@@ -203,6 +203,44 @@ test('a pre_checkout_query carries no chat and still reaches the top-up handler'
   } as unknown as Update)
 
   assert.ok(calls.some(c => c.method === 'answerPreCheckoutQuery'))
+})
+
+test('a new account gets the starting grant exactly once under concurrent first contact', async () => {
+  const { findOrCreateUser, findUserById } = await import('#root/common/models/User')
+  const { getAggregatedBalance, getUserBalanceRecords } = await import('#root/common/models/Balance')
+  assert.equal(await getAggregatedBalance(8101), 0n)
+  await Promise.all(Array.from({ length: 5 }, () => findOrCreateUser(8101)))
+  assert.equal((await findUserById(8101))!.votes, 1000n)
+  const rows = await getUserBalanceRecords(8101)
+  assert.deepEqual(rows.map(r => [r.type, r.amount]), [[0, 1000n]])
+})
+
+test('an existing account keeps its balance', async () => {
+  const { debitVotes, findOrCreateUser } = await import('#root/common/models/User')
+  await findOrCreateUser(8102)
+  await debitVotes(8102, 400n, 9)
+  assert.equal((await findOrCreateUser(8102))!.votes, 600n)
+})
+
+test('a failed grant ledger write leaves no account behind, so the next contact starts clean', async (t) => {
+  const { findOrCreateUser, findUserById } = await import('#root/common/models/User')
+  const save = t.mock.method(mongoose.models.Balance.prototype, 'save', async () => {
+    throw new Error('ledger down')
+  })
+  await assert.rejects(findOrCreateUser(8103), /ledger down/)
+  assert.equal(await findUserById(8103), null)
+  save.mock.restore()
+  assert.equal((await findOrCreateUser(8103))!.votes, 1000n)
+})
+
+test('only a draft that is in review can be claimed for minting, and only once', async () => {
+  const { claimUserForMint, findOrCreateUser, UserState } = await import('#root/common/models/User')
+  const user = (await findOrCreateUser(8104))!
+  assert.equal(await claimUserForMint(8104), false, 'never submitted')
+  user.state = UserState.Submited
+  await user.save()
+  assert.equal(await claimUserForMint(8104), true)
+  assert.equal(await claimUserForMint(8104), false, 'already claimed')
 })
 
 test.after(async () => {

@@ -1,5 +1,4 @@
 export * from './admin/collection'
-export * from './admin/parameters'
 export * from './admin/queue'
 export * from './admin/transaction'
 export * from './help'

@@ -52,13 +52,6 @@ export function buildAdminChatCommands(): BotCommand[] {
     { command: 'transaction', description: '💸 Transaction' },
     { command: 'collection', description: '🖼 Collection' },
     { command: 'user', description: '🙍🏻‍♂️ Info about user' },
-    { command: 'positive', description: '👍 Positive prompt' },
-    { command: 'negative', description: '👎 Negative prompt' },
-    { command: 'strength', description: '💪 Strength for images' },
-    { command: 'scale', description: '⚖️ Scale for images' },
-    { command: 'steps', description: '🦶 Steps for images' },
-    { command: 'preset', description: '🎛️ Preset for images' },
-    { command: 'sampler', description: '🎚️ Sampler for images' },
   ]
 }
 
