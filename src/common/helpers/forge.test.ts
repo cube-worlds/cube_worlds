@@ -42,6 +42,7 @@ test('the brief is written from the photo and drives the repaint', async () => {
   assert.equal(messages.length, 1)
   assert.equal(messages[0].model, 'text-model')
   assert.equal(messages[0].output_config?.format?.type, 'json_schema')
+  assert.equal(messages[0].thinking?.type, 'adaptive')
   assert.deepEqual(messages[0].messages, [{
     role: 'user',
     content: [
