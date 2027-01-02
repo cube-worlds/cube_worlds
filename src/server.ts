@@ -1,3 +1,4 @@
+import type { FastifyCorsOptionsDelegateCallback, OriginFunction } from '@fastify/cors'
 import type { Bot } from '#root/bot/index'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -80,19 +81,22 @@ export async function createServer(bot: Bot) {
     new URL(config.WEB_APP_URL).origin,
     ...config.ALLOWED_ORIGINS,
   ])
-  await server.register(cors, {
-    origin: config.isDev
-      ? true
-      : (origin, cb) => {
-          if (!origin || productionOrigins.has(origin)) {
-            cb(null, true)
-            return
-          }
-          cb(new Error('Not allowed by CORS'), false)
-        },
+  const restrictedOrigin: OriginFunction = (origin, cb) => {
+    if (!origin || productionOrigins.has(origin)) {
+      cb(null, true)
+      return
+    }
+    cb(new Error('Not allowed by CORS'), false)
+  }
+  const corsFor: FastifyCorsOptionsDelegateCallback = (request, done) => done(null, {
+    // The manifest is public: wallets fetch it from their own origin.
+    origin: request.url.startsWith('/tonconnect-manifest.json')
+      ? '*'
+      : config.isDev || restrictedOrigin,
     credentials: false,
     methods: ['GET', 'POST', 'OPTIONS'],
   })
+  await server.register(cors, () => corsFor)
 
   // Per-route rate limit overrides. Hook must be registered before
   // @fastify/rate-limit so this onRoute fires first and sets `config.rateLimit`
