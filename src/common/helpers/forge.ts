@@ -49,6 +49,8 @@ export function buildForge(deps: ForgeDependencies) {
       model: deps.textModel(),
       max_tokens: 16000,
       system: SYSTEM,
+      // Explicit: without it the gateway's upstream sends `disabled`, which this model rejects.
+      thinking: { type: 'adaptive' },
       output_config: { effort: 'low', format: { type: 'json_schema', schema: BRIEF_SCHEMA } },
       messages: [{
         role: 'user',
