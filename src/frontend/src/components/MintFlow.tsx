@@ -32,7 +32,7 @@ export function MintFlow({ username, onBalance, onRefreshLogin, onNeedWallet, on
   const [notice, setNotice] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    const next = await mintStatus()
+    const next = await mintStatus().catch(() => ({ error: 'Network error' }) as MintStatus)
     if (next.error) {
       setNotice(next.error)
       return
@@ -108,6 +108,24 @@ export function MintFlow({ username, onBalance, onRefreshLogin, onNeedWallet, on
   }
 
   if (!status) {
+    if (notice) {
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '20px 20px 24px' }}>
+          <button type="button" className="px-back" onClick={onBack}>‹ BACK</button>
+          <div style={{ textAlign: 'center', fontSize: 18, color: 'var(--cw-red-bright)' }}>{notice}</div>
+          <button
+            type="button"
+            className="px-btn"
+            onClick={() => {
+              setNotice(null)
+              void refresh()
+            }}
+          >
+            RETRY
+          </button>
+        </div>
+      )
+    }
     return (
       <div className="px-pulse px-label" style={{ textAlign: 'center', paddingTop: 120 }}>
         LOADING…
@@ -152,7 +170,7 @@ export function MintFlow({ username, onBalance, onRefreshLogin, onNeedWallet, on
   }
 
   if (status.state === 'Submited') {
-    return <UnderReview image={status.image} />
+    return <UnderReview image={status.image} onBack={onBack} />
   }
 
   const declined = status.state === 'Rework'
@@ -279,9 +297,10 @@ function Torch({ side }: { side: 'left' | 'right' }) {
   )
 }
 
-function UnderReview({ image }: { image: string | null }) {
+function UnderReview({ image, onBack }: { image: string | null, onBack: () => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '26px 16px', textAlign: 'center' }}>
+      <button type="button" className="px-back" style={{ alignSelf: 'flex-start' }} onClick={onBack}>‹ BACK</button>
       <div className="px-title" style={{ fontSize: 13 }}>UNDER REVIEW</div>
       {image && (
         <img
