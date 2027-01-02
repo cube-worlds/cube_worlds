@@ -20,7 +20,7 @@ const EarnPanel = lazy(() => import('./components/EarnPanel').then((m) => ({ def
 // fork → forge | wallet(pass)
 // forge → wallet(forge) → forge ; forge(minted) → scan
 // wallet(pass) → scan → hub
-// hub: tabs hub · hero · earn ; hero → SWITCH CUBE → scan
+// hub: tabs hub · hero · earn ; hero → SWITCH CUBE → scan → ‹ WALLET → wallet(pass) → hero
 type Screen =
   | { name: 'title' }
   | { name: 'fork' }
@@ -116,6 +116,9 @@ export function App() {
   }
 
   const goForge = () => setScreen({ name: 'forge' })
+  // The server drops the pass when the wallet changes; mirror it here.
+  const onBound = (address: string) =>
+    setUser(address === user.wallet ? user : { ...user, wallet: address, pass: null, holder: false })
   const goScan = () => setScreen({ name: 'scan' })
   const goHub = (tab: 'hub' | 'hero' | 'earn' = 'hub') => setScreen({ name: 'hub', tab })
 
@@ -138,7 +141,11 @@ export function App() {
           onBalance={setBalance}
           onRefreshLogin={refreshLogin}
           onNeedWallet={() => setScreen({ name: 'wallet', reason: 'forge' })}
-          onEnterWorld={goScan}
+          onEnterWorld={() => {
+            // Login predates the mint; the scan's empty state depends on this.
+            setUser({ ...user, minted: true })
+            goScan()
+          }}
           onEarn={() => setScreen({ name: 'earn' })}
           onBack={() => setScreen({ name: 'fork' })}
         />
@@ -153,7 +160,7 @@ export function App() {
           <EarnPanel
             balance={balance}
             userId={user.id}
-            hasWallet={Boolean(user.wallet)}
+            wallet={user.wallet}
             config={config}
             onBalance={setBalance}
             onWalletBound={refreshLogin}
@@ -166,9 +173,9 @@ export function App() {
         <WalletScreen
           reason={screen.reason}
           wallet={user.wallet}
-          onBound={(address) => setUser({ ...user, wallet: address })}
+          onBound={onBound}
           onContinue={screen.reason === 'forge' ? goForge : goScan}
-          onBack={() => setScreen(screen.reason === 'forge' ? { name: 'forge' } : { name: 'fork' })}
+          onBack={() => setScreen(screen.reason === 'forge' ? { name: 'forge' } : user.holder ? { name: 'hub', tab: 'hero' } : { name: 'fork' })}
         />
       )
       break
@@ -185,13 +192,13 @@ export function App() {
               }}
               onForge={goForge}
               onSwitchWallet={() => setScreen({ name: 'wallet', reason: 'pass' })}
-              onBack={() => setScreen(user.holder ? { name: 'hub', tab: 'hero' } : { name: 'wallet', reason: 'pass' })}
+              onBack={() => setScreen({ name: 'wallet', reason: 'pass' })}
             />
           )
         : (
             <WalletScreen
               reason="pass"
-              onBound={(address) => setUser({ ...user, wallet: address })}
+              onBound={onBound}
               onContinue={goScan}
               onBack={() => setScreen({ name: 'fork' })}
             />
@@ -219,7 +226,7 @@ export function App() {
           <EarnPanel
             balance={balance}
             userId={user.id}
-            hasWallet={Boolean(user.wallet)}
+            wallet={user.wallet}
             config={config}
             onBalance={setBalance}
             onWalletBound={refreshLogin}

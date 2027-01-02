@@ -2,6 +2,7 @@ import type { PublicConfig } from '../api'
 import { useTonConnectUI } from '@tonconnect/ui-react'
 import { useState } from 'react'
 import { topupInvoice } from '../api'
+import { sameWallet, shortAddress } from '../format'
 import { useWalletBind } from '../hooks/useWalletBind'
 import { haptic, openInvoice, openShare } from '../telegram'
 import { DailyClaim } from './DailyClaim'
@@ -17,7 +18,7 @@ const TON_PACKS: Array<{ label: string, nano: string }> = [
 interface EarnPanelProps {
   balance: string
   userId: number
-  hasWallet: boolean
+  wallet?: string
   config: PublicConfig | null
   onBalance: (votes: string) => void
   onWalletBound: () => void
@@ -26,7 +27,7 @@ interface EarnPanelProps {
 export function EarnPanel({
   balance,
   userId,
-  hasWallet,
+  wallet,
   config,
   onBalance,
   onWalletBound,
@@ -59,8 +60,19 @@ export function EarnPanel({
   }
 
   async function onDonate(nano: string) {
-    if (!config?.donationAddress) return
+    if (!config?.donationAddress || !wallet) return
     setNotice(null)
+    // Donations are credited by sender address, so only the bound wallet may
+    // pay — and the TON Connect session can be gone or on another wallet.
+    await tonConnectUI.connectionRestored
+    const session = tonConnectUI.account?.address
+    if (!session || !sameWallet(session, wallet)) {
+      if (session) await tonConnectUI.disconnect()
+      tonConnectUI.setConnectRequestParameters(null)
+      setNotice(`Connect your bound wallet ${shortAddress(wallet)}, then tap the amount again`)
+      await tonConnectUI.openModal()
+      return
+    }
     try {
       await tonConnectUI.sendTransaction({
         validUntil: Math.floor(Date.now() / 1000) + 300,
@@ -136,7 +148,7 @@ export function EarnPanel({
         <div className="px-body" style={{ textAlign: 'center', marginBottom: 10 }}>
           TON from your bound wallet turns into $CUBE
         </div>
-        {hasWallet
+        {wallet
           ? (
               <div style={{ display: 'flex', gap: 8 }}>
                 {TON_PACKS.map((pack) => (

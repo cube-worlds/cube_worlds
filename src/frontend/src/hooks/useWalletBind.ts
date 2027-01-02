@@ -41,6 +41,8 @@ export function useWalletBind(
   const bindWallet = useCallback(async () => {
     // Each rebind needs a fresh nonce, and the proof is only produced during
     // connect — drop any stale session first.
+    // A restore finishing under an open modal would close it with no proof.
+    await tonConnectUI.connectionRestored
     if (tonConnectUI.connected) await tonConnectUI.disconnect()
     tonConnectUI.setConnectRequestParameters({ state: 'loading' })
     try {
